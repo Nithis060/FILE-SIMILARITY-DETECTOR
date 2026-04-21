@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RK Suite — Similarity & Search Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --ink: #0d0d12;
+  --ink2: #16161f;
+  --ink3: #1f1f2e;
+  --ink4: #28283c;
+  --line: rgba(255,255,255,0.06);
+  --line2: rgba(255,255,255,0.11);
+  --teal: #00d4aa;
+  --teal2: #00a880;
+  --teal-dim: rgba(0,212,170,0.12);
+  --teal-glow: rgba(0,212,170,0.06);
+  --amber: #ffb347;
+  --amber-dim: rgba(255,179,71,0.12);
+  --red: #ff6b6b;
+  --violet: #a78bfa;
+  --violet-dim: rgba(167,139,250,0.12);
+  --cyan: #22d3ee;
+  --cyan-dim: rgba(34,211,238,0.12);
+  --cyan-glow: rgba(34,211,238,0.06);
+  --white: #eeedf8;
+  --grey: #7a7a99;
+  --grey2: #4a4a66;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Outfit', sans-serif;
+  --r: 10px;
+  --r2: 18px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--ink);
+  color: var(--white);
+  font-family: var(--sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+body::after {
+  content: '';
+  position: fixed; top: -200px; right: -200px;
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(0,212,170,0.07) 0%, transparent 65%);
+  pointer-events: none; z-index: 0;
+}
+
+.page {
+  position: relative; z-index: 1;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 1.5rem 5rem;
+}
+
+.hdr {
+  padding: 2rem 0 1.5rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0;
+  display: flex; align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap; gap: 1rem;
+}
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand-mark {
+  width: 42px; height: 42px;
+  border: 1.5px solid var(--teal); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.brand-mark::before { content: ''; position: absolute; inset: 0; background: var(--teal-dim); }
+.brand-mark span {
+  font-family: var(--mono); font-size: 12px; font-weight: 500;
+  color: var(--teal); position: relative; z-index: 1; letter-spacing: -0.05em;
+}
+.brand-name { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
+.brand-name em { color: var(--teal); font-style: normal; }
+.brand-tag { font-family: var(--mono); font-size: 10px; color: var(--grey); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 2px; }
+.algo-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.algo-chip {
+  font-family: var(--mono); font-size: 11px; color: var(--teal);
+  border: 1px solid rgba(0,212,170,0.25); background: var(--teal-dim);
+  padding: 6px 14px; border-radius: 100px; letter-spacing: 0.04em;
+}
+.algo-chip.kmp {
+  color: var(--cyan);
+  border-color: rgba(34,211,238,0.25); background: var(--cyan-dim);
+}
+.algo-chip.perf {
+  color: var(--amber);
+  border-color: rgba(255,179,71,0.25); background: var(--amber-dim);
+}
+
+.tab-bar {
+  display: flex; gap: 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 2rem;
+  margin-top: 0;
+}
+.tab-btn {
+  font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em;
+  padding: 1rem 1.75rem;
+  background: transparent; border: none; cursor: pointer;
+  color: var(--grey); border-bottom: 2px solid transparent;
+  transition: all 0.2s; display: flex; align-items: center; gap: 8px;
+  position: relative; top: 1px;
+}
+.tab-btn:hover { color: var(--white); }
+.tab-btn.active { color: var(--teal); border-bottom-color: var(--teal); }
+.tab-btn.active.kmp-tab { color: var(--cyan); border-bottom-color: var(--cyan); }
+.tab-btn.active.perf-tab { color: var(--amber); border-bottom-color: var(--amber); }
+.tab-btn .tab-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; opacity: 0.6;
+}
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+.dz-row {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 14px; margin-bottom: 1.5rem;
+}
+.dz {
+  border: 1.5px dashed var(--line2); border-radius: var(--r2);
+  padding: 1.5rem 1.25rem; cursor: pointer; text-align: center;
+  background: var(--ink2); position: relative;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 8px; min-height: 160px;
+  transition: border-color 0.2s, background 0.2s;
+}
+.dz input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.dz:hover, .dz.over { border-color: var(--teal2); background: var(--teal-glow); }
+.dz.over-kmp { border-color: var(--cyan) !important; background: var(--cyan-glow) !important; }
+.dz.loaded { border-style: solid; border-color: var(--teal); background: rgba(0,212,170,0.05); }
+.dz.loaded-kmp { border-style: solid; border-color: var(--cyan); background: rgba(34,211,238,0.05); }
+.dz-num { position: absolute; top: 12px; left: 14px; font-family: var(--mono); font-size: 10px; color: var(--grey2); letter-spacing: 0.06em; }
+.dz-badge {
+  position: absolute; top: 10px; right: 12px;
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 9px; font-weight: 700;
+}
+.dz-badge.a { background: var(--teal-dim); color: var(--teal); border: 1px solid rgba(0,212,170,0.3); }
+.dz-badge.b { background: var(--violet-dim); color: var(--violet); border: 1px solid rgba(167,139,250,0.3); }
+.dz-badge.ka { background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(34,211,238,0.3); }
+.dz-badge.kb { background: var(--violet-dim); color: var(--violet); border: 1px solid rgba(167,139,250,0.3); }
+.dz-icon {
+  width: 44px; height: 44px; border-radius: 10px;
+  background: var(--ink3); border: 1px solid var(--line2);
+  display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+}
+.dz.loaded .dz-icon { background: var(--teal-dim); border-color: rgba(0,212,170,0.3); }
+.dz.loaded-kmp .dz-icon { background: var(--cyan-dim); border-color: rgba(34,211,238,0.3); }
+.dz-title { font-size: 13px; font-weight: 600; color: var(--white); }
+.dz-hint { font-family: var(--mono); font-size: 10px; color: var(--grey); }
+.dz-file {
+  font-family: var(--mono); font-size: 10px; color: var(--teal);
+  background: rgba(0,212,170,0.08); border: 1px solid rgba(0,212,170,0.2);
+  padding: 2px 10px; border-radius: 100px;
+  max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: none;
+}
+.dz.b-file .dz-file { color: var(--violet); background: rgba(167,139,250,0.08); border-color: rgba(167,139,250,0.2); }
+.dz.kmp-file .dz-file { color: var(--cyan); background: rgba(34,211,238,0.08); border-color: rgba(34,211,238,0.2); }
+.dz.kmpb-file .dz-file { color: var(--violet); background: rgba(167,139,250,0.08); border-color: rgba(167,139,250,0.2); }
+.dz-meta { font-family: var(--mono); font-size: 10px; color: var(--grey2); display: none; }
+
+.file-strip {
+  background: var(--ink2); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 10px 14px;
+  display: flex; gap: 14px; align-items: center;
+  margin-bottom: 1.5rem; flex-wrap: wrap;
+  font-family: var(--mono); font-size: 11px; color: var(--grey);
+}
+.file-strip .fs-item { display: flex; align-items: center; gap: 7px; }
+.fs-dot { width: 7px; height: 7px; border-radius: 50%; }
+.fs-dot.a { background: var(--teal); }
+.fs-dot.b { background: var(--violet); }
+.fs-dot.none { background: var(--grey2); }
+.file-strip .fs-name { color: var(--white); }
+.file-strip .fs-sep { width: 1px; height: 14px; background: var(--line2); }
+
+.search-section {
+  background: var(--ink2); border: 1px solid var(--line);
+  border-radius: var(--r2); padding: 1.5rem; margin-bottom: 1.5rem;
+}
+.search-section.kmp-section { border-color: rgba(34,211,238,0.15); }
+.search-label { font-family: var(--mono); font-size: 10px; color: var(--grey); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px; }
+.search-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 1rem; }
+.search-input-wrap { flex: 1; position: relative; }
+.search-input {
+  width: 100%; background: var(--ink3); border: 1.5px solid var(--line2);
+  border-radius: var(--r); padding: 12px 48px 12px 16px;
+  font-family: var(--mono); font-size: 14px; color: var(--white);
+  outline: none; transition: border-color 0.2s;
+}
+.search-input:focus { border-color: var(--teal); }
+.search-input.kmp-input:focus { border-color: var(--cyan); }
+.search-input::placeholder { color: var(--grey2); }
+.search-icon { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--grey2); pointer-events: none; }
+.btn-search {
+  font-family: var(--sans); font-size: 13px; font-weight: 700;
+  padding: 12px 28px; border-radius: var(--r);
+  border: none; cursor: pointer; background: var(--teal); color: var(--ink);
+  transition: all 0.2s; white-space: nowrap;
+}
+.btn-search.kmp-btn { background: var(--cyan); }
+.btn-search:hover { background: var(--teal2); }
+.btn-search.kmp-btn:hover { background: #06b6d4; }
+.btn-search:active { transform: scale(0.97); }
+.btn-search:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.opts-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.opt-group { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--grey); }
+.toggle { position: relative; width: 32px; height: 18px; cursor: pointer; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: absolute; inset: 0; background: var(--ink4);
+  border-radius: 100px; border: 1px solid var(--line2); transition: all 0.2s;
+}
+.toggle input:checked + .toggle-track { background: var(--teal-dim); border-color: rgba(0,212,170,0.4); }
+.kmp-toggle .toggle input:checked + .toggle-track { background: var(--cyan-dim); border-color: rgba(34,211,238,0.4); }
+.toggle-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: var(--grey2); border-radius: 50%; transition: all 0.2s; }
+.toggle input:checked ~ .toggle-thumb { left: 16px; background: var(--teal); }
+.kmp-toggle .toggle input:checked ~ .toggle-thumb { background: var(--cyan); }
+.sep { width: 1px; height: 20px; background: var(--line2); }
+
+.kmp-info-bar {
+  background: rgba(34,211,238,0.05); border: 1px solid rgba(34,211,238,0.18);
+  border-radius: var(--r); padding: 10px 14px; margin-bottom: 1.5rem;
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--mono); font-size: 11px; color: var(--grey);
+}
+.kmp-info-bar .ki-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); flex-shrink: 0; }
+.kmp-info-bar strong { color: var(--cyan); }
+
+.kmp-stats-row {
+  display: grid; grid-template-columns: repeat(3,1fr);
+  gap: 12px; margin-bottom: 1.5rem;
+}
+.kmp-stat { background: var(--ink2); border: 1px solid var(--line); border-radius: var(--r); padding: 1.1rem 1.25rem; position: relative; overflow: hidden; }
+.kmp-stat::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--cyan); opacity: 0.6; }
+.kmp-stat .stat-lbl { font-family: var(--mono); font-size: 10px; color: var(--grey); text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 6px; }
+.kmp-stat .stat-val { font-size: 30px; font-weight: 900; letter-spacing: -0.04em; color: var(--cyan); line-height: 1; }
+.kmp-stat .stat-sub { font-size: 11px; color: var(--grey2); margin-top: 4px; }
+
+.history-section { margin-bottom: 1.5rem; display: none; }
+.history-label { font-family: var(--mono); font-size: 10px; color: var(--grey2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+.history-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.h-pill {
+  font-family: var(--mono); font-size: 11px; padding: 4px 12px; border-radius: 100px;
+  border: 1px solid var(--line2); background: var(--ink2); color: var(--grey);
+  cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 6px;
+}
+.h-pill:hover { border-color: rgba(0,212,170,0.3); color: var(--teal); }
+.h-pill.kmp:hover { border-color: rgba(34,211,238,0.3); color: var(--cyan); }
+.h-dot { width: 6px; height: 6px; border-radius: 50%; }
+.h-dot.ab { background: var(--amber); }
+.h-dot.a  { background: var(--teal); }
+.h-dot.b  { background: var(--violet); }
+.h-dot.none { background: var(--grey2); }
+.h-dot.kab { background: var(--cyan); }
+.h-dot.ka  { background: var(--cyan); }
+.h-dot.kb  { background: var(--violet); }
+
+.s-results-section { display: none; }
+.summary-bar {
+  background: var(--ink2); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 12px 16px; margin-bottom: 1rem;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.summary-query { font-family: var(--mono); font-size: 12px; color: var(--grey); }
+.summary-query strong { color: var(--teal); }
+.summary-query.kmp-q strong { color: var(--cyan); }
+.tag-pill { font-family: var(--mono); font-size: 10px; padding: 3px 10px; border-radius: 100px; font-weight: 600; }
+.tag-a    { background: var(--teal-dim);  color: var(--teal);  border: 1px solid rgba(0,212,170,0.3); }
+.tag-b    { background: var(--violet-dim);color: var(--violet);border: 1px solid rgba(167,139,250,0.3); }
+.tag-both { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(255,179,71,0.3); }
+.tag-none { background: rgba(255,107,107,0.1); color: var(--red); border: 1px solid rgba(255,107,107,0.25); }
+.tag-ka   { background: var(--cyan-dim);  color: var(--cyan);  border: 1px solid rgba(34,211,238,0.3); }
+.tag-kb   { background: var(--violet-dim);color: var(--violet);border: 1px solid rgba(167,139,250,0.3); }
+.tag-kab  { background: rgba(34,211,238,0.12); color: var(--cyan); border: 1px solid rgba(34,211,238,0.3); }
+.summary-spacer { flex: 1; }
+.summary-counts { display: flex; gap: 14px; }
+.cnt { font-family: var(--mono); font-size: 11px; color: var(--grey); display: flex; align-items: center; gap: 5px; }
+.cnt strong { font-size: 14px; }
+.cnt.a strong { color: var(--teal); }
+.cnt.b strong { color: var(--violet); }
+.cnt.ka strong { color: var(--cyan); }
+.cnt.kb strong { color: var(--violet); }
+.cards-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 1.5rem; }
+.result-card { background: var(--ink2); border: 1px solid var(--line); border-radius: var(--r2); overflow: hidden; transition: border-color 0.2s; }
+.result-card.found-a { border-color: rgba(0,212,170,0.35); }
+.result-card.found-b { border-color: rgba(167,139,250,0.35); }
+.result-card.found-ka { border-color: rgba(34,211,238,0.35); }
+.result-card.found-kb { border-color: rgba(167,139,250,0.35); }
+.result-card.not-found { border-color: var(--line); opacity: 0.55; }
+.card-header { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card-header.a  { background: rgba(0,212,170,0.04); }
+.card-header.b  { background: rgba(167,139,250,0.04); }
+.card-header.ka { background: rgba(34,211,238,0.04); }
+.card-header.kb { background: rgba(167,139,250,0.04); }
+.card-file { font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.card-file.a  { color: var(--teal); }
+.card-file.b  { color: var(--violet); }
+.card-file.ka { color: var(--cyan); }
+.card-file.kb { color: var(--violet); }
+.card-status { font-family: var(--mono); font-size: 10px; padding: 3px 10px; border-radius: 100px; font-weight: 600; }
+.status-found-a  { background: var(--teal-dim);  color: var(--teal); }
+.status-found-b  { background: var(--violet-dim); color: var(--violet); }
+.status-found-ka { background: var(--cyan-dim);   color: var(--cyan); }
+.status-found-kb { background: var(--violet-dim); color: var(--violet); }
+.status-none { background: rgba(255,107,107,0.1); color: var(--red); }
+.occ-list { list-style: none; }
+.occ-item { padding: 9px 14px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; }
+.occ-item:last-child { border-bottom: none; }
+.occ-num { font-family: var(--mono); font-size: 10px; color: var(--grey2); min-width: 24px; padding-top: 2px; }
+.occ-ctx { font-family: var(--mono); font-size: 11px; color: #8888aa; line-height: 1.7; word-break: break-word; }
+.occ-ctx mark { background: rgba(0,212,170,0.22); color: var(--teal); border-radius: 2px; padding: 0 1px; }
+.occ-ctx mark.b  { background: rgba(167,139,250,0.22); color: var(--violet); }
+.occ-ctx mark.ka { background: rgba(34,211,238,0.22);  color: var(--cyan); }
+.occ-ctx mark.kb { background: rgba(167,139,250,0.22); color: var(--violet); }
+.occ-pos { font-family: var(--mono); font-size: 10px; color: var(--grey2); white-space: nowrap; padding-top: 2px; }
+.more-pill { font-family: var(--mono); font-size: 10px; color: var(--grey); padding: 8px 14px; text-align: center; cursor: pointer; border-top: 1px solid var(--line); transition: background 0.15s; user-select: none; }
+.more-pill:hover { background: var(--ink3); color: var(--white); }
+.no-results-card { padding: 2rem 1rem; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--grey2); }
+.search-empty { text-align: center; padding: 3rem 1rem; display: none; }
+.search-empty p { font-size: 13px; color: var(--grey); line-height: 1.7; }
+
+.run-row { display: flex; justify-content: center; gap: 10px; margin-bottom: 2rem; }
+.btn-run {
+  font-family: var(--sans); font-size: 14px; font-weight: 700; letter-spacing: 0.01em;
+  padding: 13px 44px; border-radius: 100px; border: none; cursor: pointer;
+  background: var(--teal); color: var(--ink); transition: all 0.2s; position: relative; overflow: hidden;
+}
+.btn-run::after { content: ''; position: absolute; inset: 0; background: rgba(255,255,255,0); transition: background 0.15s; }
+.btn-run:hover::after { background: rgba(255,255,255,0.12); }
+.btn-run:active { transform: scale(0.97); }
+.btn-run:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-clear { font-family: var(--sans); font-size: 13px; font-weight: 500; padding: 13px 22px; border-radius: 100px; border: 1px solid var(--line2); background: transparent; color: var(--grey); cursor: pointer; transition: all 0.15s; }
+.btn-clear:hover { background: var(--ink3); color: var(--white); }
+
+.prog { display: none; background: var(--ink2); border: 1px solid var(--line); border-radius: var(--r); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
+.prog-top { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--grey); margin-bottom: 10px; }
+.prog-track { height: 3px; background: var(--ink4); border-radius: 100px; overflow: hidden; }
+.prog-fill { height: 100%; background: linear-gradient(90deg, var(--teal2), var(--teal)); border-radius: 100px; width: 0%; transition: width 0.35s ease; }
+
+.sim-results { display: none; }
+.score-hero {
+  background: var(--ink2); border: 1px solid var(--line);
+  border-radius: var(--r2); padding: 2rem 2rem 1.75rem; margin-bottom: 1.5rem;
+  display: grid; grid-template-columns: auto 1fr; gap: 2.5rem; align-items: center;
+}
+.score-ring { position: relative; width: 160px; height: 160px; flex-shrink: 0; }
+.score-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--ink4); stroke-width: 10; }
+.ring-arc { fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 1.4s cubic-bezier(0.22,1,0.36,1); }
+.score-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.score-num { font-size: 38px; font-weight: 900; letter-spacing: -0.04em; line-height: 1; }
+.score-word { font-family: var(--mono); font-size: 9px; color: var(--grey); text-transform: uppercase; letter-spacing: 0.1em; margin-top: 3px; }
+.score-right h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+.score-desc { font-size: 13px; color: var(--grey); line-height: 1.7; margin-bottom: 1rem; }
+.verdict { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; font-weight: 500; padding: 6px 14px; border-radius: 100px; }
+.verdict.high { background: rgba(255,107,107,0.1); color: var(--red); border: 1px solid rgba(255,107,107,0.25); }
+.verdict.med  { background: rgba(255,179,71,0.1);  color: var(--amber); border: 1px solid rgba(255,179,71,0.25); }
+.verdict.low  { background: rgba(0,212,170,0.1);   color: var(--teal); border: 1px solid rgba(0,212,170,0.25); }
+
+.stats-row {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 12px; margin-bottom: 12px;
+}
+.stat { background: var(--ink2); border: 1px solid var(--line); border-radius: var(--r); padding: 1.1rem 1.25rem; position: relative; overflow: hidden; }
+.stat::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--teal); opacity: 0.5; }
+.stat.amber-bar::before { background: var(--amber); }
+.stat.violet-bar::before { background: var(--violet); }
+.stat.red-bar::before { background: var(--red); }
+.stat-lbl { font-family: var(--mono); font-size: 10px; color: var(--grey); text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 6px; }
+.stat-val { font-size: 30px; font-weight: 900; letter-spacing: -0.04em; color: var(--teal); line-height: 1; }
+.stat-val.amber { color: var(--amber); }
+.stat-val.violet { color: var(--violet); }
+.stat-val.red { color: var(--red); }
+.stat-sub { font-size: 11px; color: var(--grey2); margin-top: 4px; }
+
+.risk-banner {
+  border-radius: var(--r2); padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem; display: flex; align-items: center; gap: 16px;
+  border: 1px solid;
+}
+.risk-banner.low  { background: rgba(0,212,170,0.06);  border-color: rgba(0,212,170,0.25);  }
+.risk-banner.med  { background: rgba(255,179,71,0.06);  border-color: rgba(255,179,71,0.25);  }
+.risk-banner.high { background: rgba(255,107,107,0.06); border-color: rgba(255,107,107,0.25); }
+.risk-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+.risk-banner.low  .risk-icon { background: rgba(0,212,170,0.12); }
+.risk-banner.med  .risk-icon { background: rgba(255,179,71,0.12); }
+.risk-banner.high .risk-icon { background: rgba(255,107,107,0.12); }
+.risk-text-wrap { flex: 1; }
+.risk-title { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
+.risk-banner.low  .risk-title { color: var(--teal); }
+.risk-banner.med  .risk-title { color: var(--amber); }
+.risk-banner.high .risk-title { color: var(--red); }
+.risk-desc { font-family: var(--mono); font-size: 11px; color: var(--grey); line-height: 1.6; }
+.risk-pct-badge { font-family: var(--mono); font-size: 26px; font-weight: 900; padding: 8px 16px; border-radius: 10px; letter-spacing: -0.04em; }
+.risk-banner.low  .risk-pct-badge { color: var(--teal);  background: rgba(0,212,170,0.1); }
+.risk-banner.med  .risk-pct-badge { color: var(--amber); background: rgba(255,179,71,0.1); }
+.risk-banner.high .risk-pct-badge { color: var(--red);   background: rgba(255,107,107,0.1); }
+
+.preview-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1.5rem; }
+.preview-box { background: var(--ink2); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.preview-hdr { padding: 9px 13px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; background: var(--ink3); }
+.preview-name { font-family: var(--mono); font-size: 11px; color: var(--grey); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+.preview-chars { font-family: var(--mono); font-size: 10px; color: var(--grey2); }
+.preview-body { font-family: var(--mono); font-size: 11px; line-height: 1.85; color: #8888aa; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow-y: auto; }
+.preview-body::-webkit-scrollbar { width: 3px; }
+.preview-body::-webkit-scrollbar-track { background: var(--ink3); }
+.preview-body::-webkit-scrollbar-thumb { background: var(--line2); }
+mark.rk { background: rgba(0,212,170,0.2); color: var(--teal); border-radius: 2px; padding: 0 1px; }
+.export-row { display: flex; justify-content: flex-end; }
+.btn-export { font-family: var(--mono); font-size: 11px; padding: 9px 18px; border: 1px solid var(--line2); border-radius: var(--r); background: transparent; color: var(--grey); cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 7px; }
+.btn-export:hover { background: var(--ink3); color: var(--white); }
+
+.cross-hint {
+  background: var(--ink2); border: 1px solid rgba(0,212,170,0.2);
+  border-radius: var(--r); padding: 10px 16px; margin-bottom: 1.5rem;
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--mono); font-size: 11px; color: var(--grey);
+}
+.cross-hint .ch-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); flex-shrink: 0; }
+.cross-hint a { color: var(--teal); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.cross-hint.kmp-hint { border-color: rgba(34,211,238,0.2); }
+.cross-hint.kmp-hint .ch-dot { background: var(--cyan); }
+.cross-hint.kmp-hint a { color: var(--cyan); }
+
+/* ══════════════════════════
+   PERFORMANCE TAB STYLES
+══════════════════════════ */
+.perf-info-bar {
+  background: rgba(255,179,71,0.05); border: 1px solid rgba(255,179,71,0.2);
+  border-radius: var(--r); padding: 10px 14px; margin-bottom: 1.5rem;
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--mono); font-size: 11px; color: var(--grey);
+}
+.perf-info-bar .pi-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); flex-shrink: 0; }
+.perf-info-bar strong { color: var(--amber); }
+
+.perf-controls {
+  background: var(--ink2); border: 1px solid var(--line);
+  border-radius: var(--r2); padding: 1.5rem; margin-bottom: 1.5rem;
+}
+.perf-controls-title { font-family: var(--mono); font-size: 10px; color: var(--grey); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1rem; }
+.perf-control-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1rem; }
+.perf-field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 180px; }
+.perf-field label { font-family: var(--mono); font-size: 10px; color: var(--grey); letter-spacing: 0.06em; }
+.perf-input {
+  background: var(--ink3); border: 1.5px solid var(--line2);
+  border-radius: var(--r); padding: 10px 14px;
+  font-family: var(--mono); font-size: 13px; color: var(--white);
+  outline: none; transition: border-color 0.2s; width: 100%;
+}
+.perf-input:focus { border-color: var(--amber); }
+.perf-input::placeholder { color: var(--grey2); }
+.perf-patterns-area {
+  background: var(--ink3); border: 1.5px solid var(--line2);
+  border-radius: var(--r); padding: 10px 14px;
+  font-family: var(--mono); font-size: 12px; color: var(--white);
+  outline: none; transition: border-color 0.2s; width: 100%;
+  resize: vertical; min-height: 80px; line-height: 1.6;
+}
+.perf-patterns-area:focus { border-color: var(--amber); }
+.perf-patterns-area::placeholder { color: var(--grey2); }
+
+.btn-run-perf {
+  font-family: var(--sans); font-size: 14px; font-weight: 700;
+  padding: 12px 36px; border-radius: 100px; border: none; cursor: pointer;
+  background: var(--amber); color: var(--ink); transition: all 0.2s;
+  white-space: nowrap;
+}
+.btn-run-perf:hover { background: #e8a030; }
+.btn-run-perf:active { transform: scale(0.97); }
+.btn-run-perf:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.perf-empty {
+  text-align: center; padding: 4rem 1rem;
+  font-family: var(--mono); font-size: 13px; color: var(--grey); line-height: 1.8;
+}
+.perf-empty .pe-icon {
+  font-size: 48px; margin-bottom: 1rem; opacity: 0.5;
+  font-style: normal;
+}
+
+.perf-results { display: none; }
+
+.perf-headline-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 12px; margin-bottom: 1.5rem;
+}
+.perf-kpi {
+  background: var(--ink2); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 1rem 1.25rem;
+  position: relative; overflow: hidden;
+}
+.perf-kpi.rk-kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--teal); }
+.perf-kpi.kmp-kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--cyan); }
+.perf-kpi.win-kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--amber); }
+.perf-kpi .pk-lbl { font-family: var(--mono); font-size: 10px; color: var(--grey); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.perf-kpi .pk-val { font-size: 24px; font-weight: 900; letter-spacing: -0.04em; line-height: 1; }
+.perf-kpi.rk-kpi .pk-val { color: var(--teal); }
+.perf-kpi.kmp-kpi .pk-val { color: var(--cyan); }
+.perf-kpi.win-kpi .pk-val { color: var(--amber); }
+.perf-kpi .pk-sub { font-size: 11px; color: var(--grey2); margin-top: 4px; }
+
+.chart-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 14px; margin-bottom: 1.5rem;
+}
+.chart-card {
+  background: var(--ink2); border: 1px solid var(--line);
+  border-radius: var(--r2); padding: 1.25rem; overflow: hidden;
+}
+.chart-card.full-width { grid-column: 1 / -1; }
+.chart-title { font-family: var(--mono); font-size: 11px; color: var(--grey); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+.chart-sub { font-size: 12px; color: var(--grey2); margin-bottom: 1rem; }
+.chart-legend { display: flex; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+.chart-legend-item { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--grey); }
+.legend-sq { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.legend-sq.rk { background: #00d4aa; }
+.legend-sq.kmp { background: #22d3ee; }
+.legend-sq.rk-line { background: transparent; width: 18px; height: 2px; border-top: 2px solid #00d4aa; border-radius: 0; }
+.legend-sq.kmp-line { background: transparent; width: 18px; height: 2px; border-top: 2px dashed #22d3ee; border-radius: 0; }
+
+.detail-table-wrap {
+  background: var(--ink2); border: 1px solid var(--line);
+  border-radius: var(--r2); overflow: hidden; margin-bottom: 1.5rem;
+}
+.detail-table-hdr {
+  padding: 12px 16px; border-bottom: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--ink3);
+}
+.detail-table-title { font-family: var(--mono); font-size: 11px; color: var(--grey); text-transform: uppercase; letter-spacing: 0.08em; }
+.detail-table {
+  width: 100%; border-collapse: collapse;
+  font-family: var(--mono); font-size: 11px;
+}
+.detail-table th {
+  padding: 8px 14px; text-align: left; font-size: 10px; color: var(--grey2);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  border-bottom: 1px solid var(--line); background: var(--ink3);
+  font-weight: 500;
+}
+.detail-table td { padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.detail-table tr:last-child td { border-bottom: none; }
+.detail-table td.rk-val { color: var(--teal); font-weight: 600; }
+.detail-table td.kmp-val { color: var(--cyan); font-weight: 600; }
+.detail-table td.win-rk { color: var(--teal); }
+.detail-table td.win-kmp { color: var(--cyan); }
+.detail-table td.pattern-cell { color: var(--white); }
+.win-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; padding: 2px 8px; border-radius: 100px; font-weight: 600; }
+.win-badge.rk  { background: var(--teal-dim); color: var(--teal); }
+.win-badge.kmp { background: var(--cyan-dim); color: var(--cyan); }
+.win-badge.tie { background: var(--amber-dim); color: var(--amber); }
+
+.algo-summary-row {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 14px; margin-bottom: 1.5rem;
+}
+.algo-card {
+  background: var(--ink2); border: 1px solid var(--line);
+  border-radius: var(--r2); padding: 1.5rem; position: relative; overflow: hidden;
+}
+.algo-card.rk-card { border-color: rgba(0,212,170,0.2); }
+.algo-card.kmp-card { border-color: rgba(34,211,238,0.2); }
+.algo-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.algo-card.rk-card::before { background: var(--teal); }
+.algo-card.kmp-card::before { background: var(--cyan); }
+.algo-card-name { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+.algo-card.rk-card .algo-card-name { color: var(--teal); }
+.algo-card.kmp-card .algo-card-name { color: var(--cyan); }
+.algo-card-tag { font-family: var(--mono); font-size: 10px; color: var(--grey); margin-bottom: 1rem; }
+.algo-prop-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.algo-prop { display: flex; justify-content: space-between; align-items: center; }
+.algo-prop-lbl { font-family: var(--mono); font-size: 11px; color: var(--grey); }
+.algo-prop-val { font-family: var(--mono); font-size: 11px; color: var(--white); font-weight: 500; }
+
+.perf-prog { display: none; background: var(--ink2); border: 1px solid rgba(255,179,71,0.2); border-radius: var(--r); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
+.perf-prog-top { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--grey); margin-bottom: 10px; }
+.perf-prog-track { height: 3px; background: var(--ink4); border-radius: 100px; overflow: hidden; }
+.perf-prog-fill { height: 100%; background: linear-gradient(90deg, #e8a030, var(--amber)); border-radius: 100px; width: 0%; transition: width 0.3s ease; }
+
+@media (max-width: 640px) {
+  .dz-row, .cards-row, .preview-row, .stats-row, .kmp-stats-row,
+  .chart-grid, .algo-summary-row, .perf-headline-grid { grid-template-columns: 1fr; }
+  .chart-card.full-width { grid-column: 1; }
+  .score-hero { grid-template-columns: 1fr; }
+  .tab-btn { padding: 0.75rem 1rem; font-size: 11px; }
+  .risk-banner { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <header class="hdr">
+    <div class="brand">
+      <div class="brand-mark"><span>RK</span></div>
+      <div>
+        <div class="brand-name">RK<em>Suite</em></div>
+        <div class="brand-tag">Similarity · Search · Analysis · Performance</div>
+      </div>
+    </div>
+    <div class="algo-chips">
+      <div class="algo-chip">Rabin-Karp · Rolling hash · O(n+m)</div>
+      <div class="algo-chip kmp">KMP · Failure fn · O(n+m)</div>
+      <div class="algo-chip perf">Benchmarks · Live comparison</div>
+    </div>
+  </header>
+
+  <!-- Tab bar -->
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tab-sim" onclick="switchTab('sim')">
+      <span class="tab-dot"></span>Similarity Detector
+    </button>
+    <button class="tab-btn" id="tab-search" onclick="switchTab('search')">
+      <span class="tab-dot"></span>RK Keyword Search
+    </button>
+    <button class="tab-btn kmp-tab" id="tab-kmp" onclick="switchTab('kmp')">
+      <span class="tab-dot"></span>KMP Keyword Search
+    </button>
+    <button class="tab-btn perf-tab" id="tab-perf" onclick="switchTab('perf')">
+      <span class="tab-dot"></span>Performance Comparison
+    </button>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       PANEL 1 — SIMILARITY DETECTOR
+  ══════════════════════════════════════ -->
+  <div class="panel active" id="panel-sim">
+
+    <div class="dz-row">
+      <div class="dz" id="sim-dz1" ondragover="dzOver(event,'sim',1)" ondragleave="dzLeave('sim',1)" ondrop="dzDrop(event,'sim',1)">
+        <input type="file" accept=".pdf,.txt" onchange="dzPick(event,'sim',1)">
+        <span class="dz-num">FILE A</span>
+        <div class="dz-icon" id="sim-icon1">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00d4aa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/>
+          </svg>
+        </div>
+        <div class="dz-title" id="sim-lbl1">Drop file A here</div>
+        <div class="dz-hint" id="sim-hint1">PDF or TXT · click to browse</div>
+        <div class="dz-file" id="sim-fname1"></div>
+        <div class="dz-meta" id="sim-fmeta1"></div>
+      </div>
+
+      <div class="dz" id="sim-dz2" ondragover="dzOver(event,'sim',2)" ondragleave="dzLeave('sim',2)" ondrop="dzDrop(event,'sim',2)">
+        <input type="file" accept=".pdf,.txt" onchange="dzPick(event,'sim',2)">
+        <span class="dz-num">FILE B</span>
+        <div class="dz-icon" id="sim-icon2">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/>
+          </svg>
+        </div>
+        <div class="dz-title" id="sim-lbl2">Drop file B here</div>
+        <div class="dz-hint" id="sim-hint2">PDF or TXT · click to browse</div>
+        <div class="dz-file" id="sim-fname2"></div>
+        <div class="dz-meta" id="sim-fmeta2"></div>
+      </div>
+    </div>
+
+    <div class="run-row">
+      <button class="btn-run" id="btnRun" onclick="runSim()" disabled>Run Rabin-Karp</button>
+      <button class="btn-clear" onclick="resetSim()">Clear</button>
+    </div>
+
+    <div class="prog" id="prog">
+      <div class="prog-top"><span id="progLbl">Initialising…</span><span id="progPct">0%</span></div>
+      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    </div>
+
+    <div class="sim-results" id="sim-results">
+      <div class="cross-hint">
+        <span class="ch-dot"></span>
+        Files loaded — <a onclick="switchTab('search')">RK Keyword Search</a> or <a onclick="switchTab('kmp')">KMP Keyword Search</a> or <a onclick="switchTab('perf')">Performance Comparison</a> — no re-upload needed.
+      </div>
+
+      <div class="score-hero">
+        <div class="score-ring">
+          <svg class="score-svg" viewBox="0 0 100 100">
+            <circle class="ring-bg" cx="50" cy="50" r="42"/>
+            <circle class="ring-arc" id="arc" cx="50" cy="50" r="42" stroke="#00d4aa" stroke-dasharray="263.9" stroke-dashoffset="263.9"/>
+          </svg>
+          <div class="score-inner">
+            <div class="score-num" id="scoreNum">0%</div>
+            <div class="score-word">similarity</div>
+          </div>
+        </div>
+        <div class="score-right">
+          <h2 id="scoreTitle">—</h2>
+          <p class="score-desc" id="scoreDesc">—</p>
+          <span class="verdict" id="verdict">—</span>
+        </div>
+      </div>
+
+      <div class="stats-row" style="margin-bottom:12px">
+        <div class="stat">
+          <div class="stat-lbl">Matched Substrings</div>
+          <div class="stat-val" id="st-matches">—</div>
+          <div class="stat-sub">unique common strings ≥ 4 chars</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Jaccard Similarity</div>
+          <div class="stat-val" id="st-jaccard">—</div>
+          <div class="stat-sub">word-token overlap score</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Hash Comparisons</div>
+          <div class="stat-val" id="st-hashes">—</div>
+          <div class="stat-sub">rolling hashes evaluated</div>
+        </div>
+      </div>
+
+      <div class="stats-row" style="margin-bottom:1.5rem">
+        <div class="stat amber-bar">
+          <div class="stat-lbl">Words in File A</div>
+          <div class="stat-val amber" id="st-wordsA">—</div>
+          <div class="stat-sub">total word tokens</div>
+        </div>
+        <div class="stat violet-bar">
+          <div class="stat-lbl">Words in File B</div>
+          <div class="stat-val violet" id="st-wordsB">—</div>
+          <div class="stat-sub">total word tokens</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Total Similar Words</div>
+          <div class="stat-val" id="st-simwords">—</div>
+          <div class="stat-sub">shared vocabulary (intersection)</div>
+        </div>
+      </div>
+
+      <div class="risk-banner" id="riskBanner">
+        <div class="risk-icon" id="riskIcon">—</div>
+        <div class="risk-text-wrap">
+          <div class="risk-title" id="riskTitle">—</div>
+          <div class="risk-desc" id="riskDesc">—</div>
+        </div>
+        <div class="risk-pct-badge" id="riskPct">—</div>
+      </div>
+
+      <div class="preview-row">
+        <div class="preview-box">
+          <div class="preview-hdr">
+            <span class="preview-name" id="pnameA">File A</span>
+            <span class="preview-chars" id="plenA"></span>
+          </div>
+          <div class="preview-body" id="pbodyA"></div>
+        </div>
+        <div class="preview-box">
+          <div class="preview-hdr">
+            <span class="preview-name" id="pnameB">File B</span>
+            <span class="preview-chars" id="plenB"></span>
+          </div>
+          <div class="preview-body" id="pbodyB"></div>
+        </div>
+      </div>
+
+      <div class="export-row">
+        <button class="btn-export" onclick="exportTxt()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Export report
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       PANEL 2 — RK KEYWORD SEARCH
+  ══════════════════════════════════════ -->
+  <div class="panel" id="panel-search">
+    <div id="search-loaded-strip" style="display:none">
+      <div class="file-strip" id="fileStrip">
+        <span>Files from similarity tab:</span>
+        <span class="fs-item"><span class="fs-dot a"></span><span class="fs-name" id="strip-nameA">—</span></span>
+        <span class="fs-sep"></span>
+        <span class="fs-item"><span class="fs-dot b"></span><span class="fs-name" id="strip-nameB">—</span></span>
+        <span style="flex:1"></span>
+        <span style="cursor:pointer;color:var(--teal);text-decoration:underline;text-underline-offset:2px" onclick="showSearchUpload()">Upload different files</span>
+      </div>
+    </div>
+
+    <div id="search-upload-zone">
+      <div class="dz-row">
+        <div class="dz" id="s-dz1" ondragover="dzOver(event,'s',1)" ondragleave="dzLeave('s',1)" ondrop="dzDrop(event,'s',1)">
+          <input type="file" accept=".pdf,.txt" onchange="dzPick(event,'s',1)">
+          <span class="dz-num">FILE A</span>
+          <div class="dz-badge a">A</div>
+          <div class="dz-icon" id="s-icon1">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00d4aa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+          </div>
+          <div class="dz-title" id="s-lbl1">Drop file A here</div>
+          <div class="dz-hint" id="s-hint1">PDF or TXT · click to browse</div>
+          <div class="dz-file" id="s-fname1"></div>
+          <div class="dz-meta" id="s-fmeta1"></div>
+        </div>
+
+        <div class="dz" id="s-dz2" ondragover="dzOver(event,'s',2)" ondragleave="dzLeave('s',2)" ondrop="dzDrop(event,'s',2)">
+          <input type="file" accept=".pdf,.txt" onchange="dzPick(event,'s',2)">
+          <span class="dz-num">FILE B</span>
+          <div class="dz-badge b">B</div>
+          <div class="dz-icon" id="s-icon2">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+          </div>
+          <div class="dz-title" id="s-lbl2">Drop file B here</div>
+          <div class="dz-hint" id="s-hint2">PDF or TXT · click to browse</div>
+          <div class="dz-file" id="s-fname2"></div>
+          <div class="dz-meta" id="s-fmeta2"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="search-section">
+      <div class="search-label">Search query — Rabin-Karp (regex / whole-word supported)</div>
+      <div class="search-bar">
+        <div class="search-input-wrap">
+          <input type="text" class="search-input" id="searchInput"
+            placeholder="Enter word or phrase to search…"
+            onkeydown="if(event.key==='Enter') doSearch()"
+            oninput="updateSearchBtn()">
+          <span class="search-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+          </span>
+        </div>
+        <button class="btn-search" id="btnSearch" onclick="doSearch()" disabled>Search</button>
+      </div>
+      <div class="opts-row">
+        <div class="opt-group">
+          <label class="toggle"><input type="checkbox" id="optCase" onchange="redoIfSearched()"><span class="toggle-track"></span><span class="toggle-thumb"></span></label>
+          <span>Case-sensitive</span>
+        </div>
+        <div class="sep"></div>
+        <div class="opt-group">
+          <label class="toggle"><input type="checkbox" id="optRegex" onchange="redoIfSearched()"><span class="toggle-track"></span><span class="toggle-thumb"></span></label>
+          <span>Regex mode</span>
+        </div>
+        <div class="sep"></div>
+        <div class="opt-group">
+          <label class="toggle"><input type="checkbox" id="optWholeWord" onchange="redoIfSearched()"><span class="toggle-track"></span><span class="toggle-thumb"></span></label>
+          <span>Whole word</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="history-section" id="historySection">
+      <div class="history-label">Recent searches</div>
+      <div class="history-pills" id="historyPills"></div>
+    </div>
+
+    <div class="s-results-section" id="s-results">
+      <div class="summary-bar" id="summaryBar"></div>
+      <div class="cards-row" id="cardsRow"></div>
+    </div>
+
+    <div class="search-empty" id="searchEmpty">
+      <p>Load at least one file above,<br>then type a word or phrase to search.</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       PANEL 3 — KMP KEYWORD SEARCH
+  ══════════════════════════════════════ -->
+  <div class="panel" id="panel-kmp">
+    <div class="kmp-info-bar">
+      <span class="ki-dot"></span>
+      <span><strong>Knuth-Morris-Pratt</strong> — builds a failure function table from the pattern, then scans the text in a single O(n+m) pass with zero backtracking. Exact literal matches only; no regex.</span>
+    </div>
+
+    <div id="kmp-loaded-strip" style="display:none">
+      <div class="file-strip">
+        <span>Files from similarity tab:</span>
+        <span class="fs-item"><span class="fs-dot a" id="kstrip-dotA"></span><span class="fs-name" id="kstrip-nameA">—</span></span>
+        <span class="fs-sep"></span>
+        <span class="fs-item"><span class="fs-dot b" id="kstrip-dotB"></span><span class="fs-name" id="kstrip-nameB">—</span></span>
+        <span style="flex:1"></span>
+        <span style="cursor:pointer;color:var(--cyan);text-decoration:underline;text-underline-offset:2px" onclick="showKmpUpload()">Upload different files</span>
+      </div>
+    </div>
+
+    <div id="kmp-upload-zone">
+      <div class="dz-row">
+        <div class="dz" id="k-dz1" ondragover="kdzOver(event,1)" ondragleave="kdzLeave(1)" ondrop="kdzDrop(event,1)">
+          <input type="file" accept=".pdf,.txt" onchange="kdzPick(event,1)">
+          <span class="dz-num">FILE A</span>
+          <div class="dz-badge ka">A</div>
+          <div class="dz-icon" id="k-icon1">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+          </div>
+          <div class="dz-title" id="k-lbl1">Drop file A here</div>
+          <div class="dz-hint" id="k-hint1">PDF or TXT · click to browse</div>
+          <div class="dz-file" id="k-fname1"></div>
+          <div class="dz-meta" id="k-fmeta1"></div>
+        </div>
+
+        <div class="dz" id="k-dz2" ondragover="kdzOver(event,2)" ondragleave="kdzLeave(2)" ondrop="kdzDrop(event,2)">
+          <input type="file" accept=".pdf,.txt" onchange="kdzPick(event,2)">
+          <span class="dz-num">FILE B</span>
+          <div class="dz-badge kb">B</div>
+          <div class="dz-icon" id="k-icon2">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+          </div>
+          <div class="dz-title" id="k-lbl2">Drop file B here</div>
+          <div class="dz-hint" id="k-hint2">PDF or TXT · click to browse</div>
+          <div class="dz-file" id="k-fname2"></div>
+          <div class="dz-meta" id="k-fmeta2"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="search-section kmp-section">
+      <div class="search-label">Search query — KMP exact match (case-sensitive toggle supported)</div>
+      <div class="search-bar">
+        <div class="search-input-wrap">
+          <input type="text" class="search-input kmp-input" id="kmpInput"
+            placeholder="Enter exact word or phrase to search…"
+            onkeydown="if(event.key==='Enter') doKmpSearch()"
+            oninput="updateKmpBtn()">
+          <span class="search-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+          </span>
+        </div>
+        <button class="btn-search kmp-btn" id="btnKmpSearch" onclick="doKmpSearch()" disabled>KMP Search</button>
+      </div>
+      <div class="opts-row">
+        <div class="opt-group kmp-toggle">
+          <label class="toggle"><input type="checkbox" id="kmpOptCase" onchange="redoIfKmpSearched()"><span class="toggle-track"></span><span class="toggle-thumb"></span></label>
+          <span>Case-sensitive</span>
+        </div>
+        <div class="sep"></div>
+        <div class="opt-group kmp-toggle">
+          <label class="toggle"><input type="checkbox" id="kmpOptWholeWord" onchange="redoIfKmpSearched()"><span class="toggle-track"></span><span class="toggle-thumb"></span></label>
+          <span>Whole word</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="kmpSimSection" style="display:none; margin-bottom:1.5rem;">
+      <div class="score-hero" style="margin-bottom:1rem;">
+        <div class="score-ring">
+          <svg class="score-svg" viewBox="0 0 100 100">
+            <circle class="ring-bg" cx="50" cy="50" r="42"/>
+            <circle class="ring-arc" id="kmp-arc" cx="50" cy="50" r="42" stroke="#22d3ee" stroke-dasharray="263.9" stroke-dashoffset="263.9"/>
+          </svg>
+          <div class="score-inner">
+            <div class="score-num" id="kmp-scoreNum" style="color:var(--cyan)">0%</div>
+            <div class="score-word">similarity</div>
+          </div>
+        </div>
+        <div class="score-right">
+          <h2 id="kmp-scoreTitle">—</h2>
+          <p class="score-desc" id="kmp-scoreDesc">—</p>
+          <span class="verdict" id="kmp-verdict">—</span>
+        </div>
+      </div>
+
+      <div class="stats-row" style="margin-bottom:12px">
+        <div class="stat amber-bar">
+          <div class="stat-lbl">Words in File A</div>
+          <div class="stat-val amber" id="kmp-wordsA">—</div>
+          <div class="stat-sub">total word tokens</div>
+        </div>
+        <div class="stat violet-bar">
+          <div class="stat-lbl">Words in File B</div>
+          <div class="stat-val violet" id="kmp-wordsB">—</div>
+          <div class="stat-sub">total word tokens</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Jaccard Similarity</div>
+          <div class="stat-val" id="kmp-jaccard" style="color:var(--cyan)">—</div>
+          <div class="stat-sub">word-token overlap score</div>
+        </div>
+      </div>
+
+      <div class="risk-banner" id="kmpRiskBanner" style="margin-bottom:1rem;">
+        <div class="risk-icon" id="kmpRiskIcon">—</div>
+        <div class="risk-text-wrap">
+          <div class="risk-title" id="kmpRiskTitle">—</div>
+          <div class="risk-desc" id="kmpRiskDesc">—</div>
+        </div>
+        <div class="risk-pct-badge" id="kmpRiskPct">—</div>
+      </div>
+
+      <div style="border-bottom:1px solid var(--line);margin-bottom:1.5rem;"></div>
+    </div>
+
+    <div class="history-section" id="kmpHistorySection">
+      <div class="history-label">Recent KMP searches</div>
+      <div class="history-pills" id="kmpHistoryPills"></div>
+    </div>
+
+    <div class="kmp-stats-row" id="kmpStatsRow" style="display:none">
+      <div class="kmp-stat">
+        <div class="stat-lbl">Failure Fn Steps</div>
+        <div class="stat-val" id="kst-steps">—</div>
+        <div class="stat-sub">prefix table computations</div>
+      </div>
+      <div class="kmp-stat">
+        <div class="stat-lbl">Text Comparisons</div>
+        <div class="stat-val" id="kst-cmps">—</div>
+        <div class="stat-sub">total character comparisons</div>
+      </div>
+      <div class="kmp-stat">
+        <div class="stat-lbl">Total Matches</div>
+        <div class="stat-val" id="kst-total">—</div>
+        <div class="stat-sub">across both files</div>
+      </div>
+    </div>
+
+    <div class="s-results-section" id="k-results">
+      <div class="summary-bar" id="kSummaryBar"></div>
+      <div class="cards-row" id="kCardsRow"></div>
+    </div>
+
+    <div class="search-empty" id="kmpEmpty">
+      <p>Load at least one file above,<br>then type a word or phrase for KMP search.</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       PANEL 4 — PERFORMANCE COMPARISON
+  ══════════════════════════════════════ -->
+  <div class="panel" id="panel-perf">
+
+    <div class="perf-info-bar">
+      <span class="pi-dot"></span>
+      <span>Live benchmark: each pattern is searched using both <strong>Rabin-Karp</strong> and <strong>KMP</strong> on the same text corpus. Measures real execution time, character comparisons, and match counts. Uses files from the Similarity tab or upload fresh ones below.</span>
+    </div>
+
+    <!-- File source (reuse sim or upload fresh) -->
+    <div id="perf-loaded-strip" style="display:none">
+      <div class="file-strip">
+        <span>Files from similarity tab:</span>
+        <span class="fs-item"><span class="fs-dot a" id="pstrip-dotA"></span><span class="fs-name" id="pstrip-nameA">—</span></span>
+        <span class="fs-sep"></span>
+        <span class="fs-item"><span class="fs-dot b" id="pstrip-dotB"></span><span class="fs-name" id="pstrip-nameB">—</span></span>
+        <span style="flex:1"></span>
+        <span style="cursor:pointer;color:var(--amber);text-decoration:underline;text-underline-offset:2px" onclick="showPerfUpload()">Upload different files</span>
+      </div>
+    </div>
+
+    <div id="perf-upload-zone">
+      <div class="dz-row">
+        <div class="dz" id="p-dz1" ondragover="pdzOver(event,1)" ondragleave="pdzLeave(1)" ondrop="pdzDrop(event,1)">
+          <input type="file" accept=".pdf,.txt" onchange="pdzPick(event,1)">
+          <span class="dz-num">FILE A</span>
+          <div class="dz-badge a">A</div>
+          <div class="dz-icon" id="p-icon1">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb347" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+          </div>
+          <div class="dz-title" id="p-lbl1">Drop file A here</div>
+          <div class="dz-hint" id="p-hint1">PDF or TXT · click to browse</div>
+          <div class="dz-file" id="p-fname1"></div>
+          <div class="dz-meta" id="p-fmeta1"></div>
+        </div>
+
+        <div class="dz" id="p-dz2" ondragover="pdzOver(event,2)" ondragleave="pdzLeave(2)" ondrop="pdzDrop(event,2)">
+          <input type="file" accept=".pdf,.txt" onchange="pdzPick(event,2)">
+          <span class="dz-num">FILE B (optional)</span>
+          <div class="dz-badge b">B</div>
+          <div class="dz-icon" id="p-icon2">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+          </div>
+          <div class="dz-title" id="p-lbl2">Drop file B here</div>
+          <div class="dz-hint" id="p-hint2">PDF or TXT · click to browse</div>
+          <div class="dz-file" id="p-fname2"></div>
+          <div class="dz-meta" id="p-fmeta2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Benchmark controls -->
+    <div class="perf-controls">
+      <div class="perf-controls-title">Benchmark configuration</div>
+      <div class="perf-control-row">
+        <div class="perf-field">
+          <label>SEARCH PATTERNS (one per line)</label>
+          <textarea class="perf-patterns-area" id="perfPatterns" placeholder="Enter patterns to benchmark, one per line…
+e.g.
+the
+algorithm
+information
+pattern matching
+hello world"></textarea>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;min-width:220px;">
+          <div class="perf-field">
+            <label>ITERATIONS PER PATTERN</label>
+            <input type="number" class="perf-input" id="perfIter" value="50" min="1" max="500">
+          </div>
+          <div class="perf-field">
+            <label>QUICK PATTERNS (auto-generate)</label>
+            <select class="perf-input" id="perfPreset" onchange="loadPreset()">
+              <option value="">— select a preset —</option>
+              <option value="lengths">Varying lengths (2–20 chars)</option>
+              <option value="common">Common English words</option>
+              <option value="rare">Rare / less frequent words</option>
+              <option value="phrases">Multi-word phrases</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button class="btn-run-perf" id="btnRunPerf" onclick="runPerf()" disabled>Run Benchmark</button>
+        <button class="btn-clear" onclick="clearPerf()">Clear results</button>
+        <span id="perfStatus" style="font-family:var(--mono);font-size:11px;color:var(--grey);"></span>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="perf-prog" id="perfProg">
+      <div class="perf-prog-top"><span id="perfProgLbl">Starting benchmark…</span><span id="perfProgPct">0%</span></div>
+      <div class="perf-prog-track"><div class="perf-prog-fill" id="perfProgFill"></div></div>
+    </div>
+
+    <!-- Empty state -->
+    <div class="perf-empty" id="perfEmpty">
+      <div class="pe-icon">📊</div>
+      <p>Load at least one file and enter search patterns above,<br>then click <strong>Run Benchmark</strong> to compare RK vs KMP performance.</p>
+    </div>
+
+    <!-- Results -->
+    <div class="perf-results" id="perfResults">
+
+      <!-- KPI headline row -->
+      <div class="perf-headline-grid" id="perfKpiGrid"></div>
+
+      <!-- Algorithm summary cards -->
+      <div class="algo-summary-row">
+        <div class="algo-card rk-card">
+          <div class="algo-card-name">Rabin-Karp</div>
+          <div class="algo-card-tag">Rolling polynomial hash · BASE=31 · MOD=10⁹+9</div>
+          <ul class="algo-prop-list">
+            <li class="algo-prop"><span class="algo-prop-lbl">Time complexity</span><span class="algo-prop-val">O(n·m) worst / O(n+m) avg</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Space complexity</span><span class="algo-prop-val">O(1)</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Preprocessing</span><span class="algo-prop-val">Hash pattern once</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Strengths</span><span class="algo-prop-val">Multi-pattern, plagiarism</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Avg time this run</span><span class="algo-prop-val" id="rk-avg-time">—</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Total comparisons</span><span class="algo-prop-val" id="rk-total-cmps">—</span></li>
+          </ul>
+        </div>
+        <div class="algo-card kmp-card">
+          <div class="algo-card-name">Knuth-Morris-Pratt</div>
+          <div class="algo-card-tag">Failure function (prefix table) · deterministic</div>
+          <ul class="algo-prop-list">
+            <li class="algo-prop"><span class="algo-prop-lbl">Time complexity</span><span class="algo-prop-val">O(n+m) guaranteed</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Space complexity</span><span class="algo-prop-val">O(m)</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Preprocessing</span><span class="algo-prop-val">Build failure table O(m)</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Strengths</span><span class="algo-prop-val">No backtracking, streaming</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Avg time this run</span><span class="algo-prop-val" id="kmp-avg-time">—</span></li>
+            <li class="algo-prop"><span class="algo-prop-lbl">Total comparisons</span><span class="algo-prop-val" id="kmp-total-cmps">—</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Charts grid -->
+      <div class="chart-grid">
+
+        <!-- Chart 1: Execution time per pattern -->
+        <div class="chart-card full-width">
+          <div class="chart-title">Execution time per pattern</div>
+          <div class="chart-sub">Average time (ms) across all iterations — lower is faster</div>
+          <div class="chart-legend">
+            <span class="chart-legend-item"><span class="legend-sq rk"></span>Rabin-Karp</span>
+            <span class="chart-legend-item"><span class="legend-sq kmp"></span>KMP</span>
+          </div>
+          <div style="position:relative;height:260px;">
+            <canvas id="chartTime" role="img" aria-label="Bar chart comparing execution time per pattern for Rabin-Karp and KMP algorithms"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Character comparisons -->
+        <div class="chart-card">
+          <div class="chart-title">Character comparisons</div>
+          <div class="chart-sub">Total comparisons per pattern — lower means more efficient</div>
+          <div class="chart-legend">
+            <span class="chart-legend-item"><span class="legend-sq rk"></span>Rabin-Karp</span>
+            <span class="chart-legend-item"><span class="legend-sq kmp"></span>KMP</span>
+          </div>
+          <div style="position:relative;height:240px;">
+            <canvas id="chartCmps" role="img" aria-label="Bar chart of character comparisons for Rabin-Karp vs KMP per pattern"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 3: Match counts -->
+        <div class="chart-card">
+          <div class="chart-title">Matches found</div>
+          <div class="chart-sub">Occurrences per pattern (should be identical between algorithms)</div>
+          <div class="chart-legend">
+            <span class="chart-legend-item"><span class="legend-sq rk"></span>Rabin-Karp</span>
+            <span class="chart-legend-item"><span class="legend-sq kmp"></span>KMP</span>
+          </div>
+          <div style="position:relative;height:240px;">
+            <canvas id="chartMatches" role="img" aria-label="Bar chart of match counts per pattern for both algorithms"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 4: Speed ratio line chart -->
+        <div class="chart-card full-width">
+          <div class="chart-title">Speed ratio over pattern length</div>
+          <div class="chart-sub">RK time ÷ KMP time per pattern — above 1.0 means KMP is faster</div>
+          <div class="chart-legend">
+            <span class="chart-legend-item"><span class="legend-sq rk-line"></span>RK/KMP speed ratio</span>
+            <span class="chart-legend-item" style="opacity:0.5;">— 1.0 = equal speed</span>
+          </div>
+          <div style="position:relative;height:200px;">
+            <canvas id="chartRatio" role="img" aria-label="Line chart showing speed ratio of Rabin-Karp to KMP across different patterns"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 5: Throughput comparison -->
+        <div class="chart-card full-width">
+          <div class="chart-title">Throughput (characters per millisecond)</div>
+          <div class="chart-sub">Text characters processed per millisecond of execution time — higher is faster</div>
+          <div class="chart-legend">
+            <span class="chart-legend-item"><span class="legend-sq rk"></span>Rabin-Karp</span>
+            <span class="chart-legend-item"><span class="legend-sq kmp"></span>KMP</span>
+          </div>
+          <div style="position:relative;height:220px;">
+            <canvas id="chartThroughput" role="img" aria-label="Horizontal bar chart of throughput in characters per millisecond for both algorithms"></canvas>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Detailed results table -->
+      <div class="detail-table-wrap">
+        <div class="detail-table-hdr">
+          <span class="detail-table-title">Per-pattern benchmark results</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="detail-table" id="perfTable">
+            <thead>
+              <tr>
+                <th>Pattern</th>
+                <th>Length</th>
+                <th>RK time (ms)</th>
+                <th>KMP time (ms)</th>
+                <th>RK comparisons</th>
+                <th>KMP comparisons</th>
+                <th>RK matches</th>
+                <th>KMP matches</th>
+                <th>Winner</th>
+              </tr>
+            </thead>
+            <tbody id="perfTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /perf-results -->
+  </div><!-- /panel-perf -->
+
+</div><!-- /page -->
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ─── Shared state ─────────────────────── */
+const simFiles  = { 1: null, 2: null };
+const simTexts  = { 1: '', 2: '' };
+const simNames  = { 1: 'File A', 2: 'File B' };
+
+const sFiles    = { 1: null, 2: null };
+const sTexts    = { 1: '', 2: '' };
+const sNames    = { 1: 'File A', 2: 'File B' };
+
+const kFiles    = { 1: null, 2: null };
+const kTexts    = { 1: '', 2: '' };
+const kNames    = { 1: 'File A', 2: 'File B' };
+
+const pFiles    = { 1: null, 2: null };
+const pTexts    = { 1: '', 2: '' };
+const pNames    = { 1: 'File A', 2: 'File B' };
+
+let searchTexts = sTexts, searchNames = sNames, useSimFiles = false;
+let kmpTexts    = kTexts, kmpNames    = kNames, useSimForKmp = false;
+let perfTexts   = pTexts, perfNames   = pNames, useSimForPerf = false;
+
+let allMatches = [], totalHashes = 0;
+let hasSearched = false, hasKmpSearched = false;
+const history = [], kmpHistory = [];
+const MAX_HISTORY = 8, CTX_PAD = 60, MAX_SHOW = 5;
+let kmpStepCount = 0, kmpCmpCount = 0;
+
+/* ─── Chart instances ─────────────────── */
+let chartTime = null, chartCmps = null, chartMatches = null,
+    chartRatio = null, chartThroughput = null;
+
+/* ─── Presets ─────────────────────────── */
+function loadPreset() {
+  const v = document.getElementById('perfPreset').value;
+  const presets = {
+    lengths:  ['ab','the','data','search','string','pattern','algorithm','performance','implementation','computational'],
+    common:   ['the','and','of','to','in','is','that','it','he','was'],
+    rare:     ['euphoria','serendipity','ephemeral','quintessential','melancholy','labyrinthine','surreptitious'],
+    phrases:  ['the algorithm','in order to','as a result','string matching','data structure','performance comparison']
+  };
+  if(presets[v]) document.getElementById('perfPatterns').value = presets[v].join('\n');
+  document.getElementById('perfPreset').value = '';
+}
+
+/* ─── Tab switching ───────────────────── */
+function switchTab(t) {
+  ['sim','search','kmp','perf'].forEach(id => {
+    document.getElementById('tab-'+id).classList.remove('active');
+    document.getElementById('panel-'+id).classList.remove('active');
+  });
+  document.getElementById('tab-'+t).classList.add('active');
+  document.getElementById('panel-'+t).classList.add('active');
+  if(t==='search') syncSearchFromSim();
+  if(t==='kmp')    syncKmpFromSim();
+  if(t==='perf')   syncPerfFromSim();
+}
+
+function syncPerfFromSim() {
+  const aL = simTexts[1].length > 0, bL = simTexts[2].length > 0;
+  if(aL || bL) {
+    useSimForPerf = true;
+    perfTexts = simTexts; perfNames = simNames;
+    document.getElementById('perf-loaded-strip').style.display = 'block';
+    document.getElementById('perf-upload-zone').style.display  = 'none';
+    document.getElementById('pstrip-nameA').textContent = aL ? simNames[1] : 'not loaded';
+    document.getElementById('pstrip-dotA').className    = 'fs-dot '+(aL?'a':'none');
+    document.getElementById('pstrip-nameB').textContent = bL ? simNames[2] : 'not loaded';
+    document.getElementById('pstrip-dotB').className    = 'fs-dot '+(bL?'b':'none');
+  } else {
+    useSimForPerf = false;
+    perfTexts = pTexts; perfNames = pNames;
+    document.getElementById('perf-loaded-strip').style.display = 'none';
+    document.getElementById('perf-upload-zone').style.display  = 'block';
+  }
+  updatePerfBtn();
+}
+
+function showPerfUpload() {
+  useSimForPerf = false; perfTexts = pTexts; perfNames = pNames;
+  document.getElementById('perf-loaded-strip').style.display = 'none';
+  document.getElementById('perf-upload-zone').style.display  = 'block';
+  updatePerfBtn();
+}
+
+function updatePerfBtn() {
+  const hasFile = (perfTexts[1]||'').length > 0 || (perfTexts[2]||'').length > 0;
+  document.getElementById('btnRunPerf').disabled = !hasFile;
+}
+
+/* ─── Perf drop zones ─────────────────── */
+function pdzOver(e,n)  { e.preventDefault(); document.getElementById('p-dz'+n).classList.add('over'); }
+function pdzLeave(n)   { document.getElementById('p-dz'+n).classList.remove('over'); }
+function pdzDrop(e,n)  { e.preventDefault(); pdzLeave(n); const f=e.dataTransfer.files[0]; if(f) loadPerfFile(f,n); }
+function pdzPick(e,n)  { const f=e.target.files[0]; if(f) loadPerfFile(f,n); }
+
+async function loadPerfFile(file, n) {
+  const dz = document.getElementById('p-dz'+n);
+  dz.classList.add('loaded');
+  const fn = document.getElementById('p-fname'+n);
+  fn.textContent = file.name; fn.style.display='block';
+  document.getElementById('p-lbl'+n).textContent = file.name.length>22?file.name.slice(0,22)+'…':file.name;
+  const text = await extractText(file,'p',n);
+  document.getElementById('p-hint'+n).textContent='Loaded ✓';
+  pFiles[n]=file; pTexts[n]=text; pNames[n]=file.name;
+  updatePerfBtn();
+}
+
+/* ─── Algorithm implementations ──────── */
+const BASE=31, MOD=1_000_000_009;
+
+// RK: returns {count, comparisons, timeMs}
+function rkSearchBenchmark(text, pattern, iters) {
+  const n=text.length, m=pattern.length;
+  if(!m||m>n) return {count:0, comparisons:0, timeMs:0};
+
+  let totalCmps=0, totalCount=0;
+  const t0=performance.now();
+
+  for(let it=0;it<iters;it++) {
+    let phash=0, thash=0, pow=1;
+    let cmps=0, count=0;
+    for(let i=0;i<m;i++) {
+      phash=(phash*BASE+pattern.charCodeAt(i))%MOD;
+      thash=(thash*BASE+text.charCodeAt(i))%MOD;
+      if(i<m-1) pow=(pow*BASE)%MOD;
+    }
+    for(let i=0;i<=n-m;i++) {
+      cmps++;
+      if(phash===thash) {
+        let match=true;
+        for(let j=0;j<m;j++) { cmps++; if(text[i+j]!==pattern[j]){match=false;break;} }
+        if(match) count++;
+      }
+      if(i<n-m) {
+        thash=(thash - text.charCodeAt(i)*pow%MOD + MOD)%MOD;
+        thash=(thash*BASE+text.charCodeAt(i+m))%MOD;
+      }
+    }
+    if(it===0) { totalCmps=cmps; totalCount=count; }
+  }
+
+  const timeMs = (performance.now()-t0)/iters;
+  return {count:totalCount, comparisons:totalCmps, timeMs};
+}
+
+// KMP: returns {count, comparisons, failureSteps, timeMs}
+function kmpSearchBenchmark(text, pattern, iters) {
+  const n=text.length, m=pattern.length;
+  if(!m||m>n) return {count:0, comparisons:0, failureSteps:0, timeMs:0};
+
+  // Build failure table (once, outside timing)
+  let failSteps=0;
+  const lps=new Array(m).fill(0);
+  let len=0, i2=1;
+  while(i2<m) {
+    failSteps++;
+    if(pattern[i2]===pattern[len]) { len++; lps[i2]=len; i2++; }
+    else { if(len!==0) len=lps[len-1]; else { lps[i2]=0; i2++; } }
+  }
+
+  let totalCmps=0, totalCount=0;
+  const t0=performance.now();
+
+  for(let it=0;it<iters;it++) {
+    let i=0,j=0,cmps=0,count=0;
+    while(i<n) {
+      cmps++;
+      if(text[i]===pattern[j]) { i++; j++; }
+      if(j===m) { count++; j=lps[j-1]; }
+      else if(i<n && text[i]!==pattern[j]) { if(j!==0) j=lps[j-1]; else i++; }
+    }
+    if(it===0) { totalCmps=cmps; totalCount=count; }
+  }
+
+  const timeMs=(performance.now()-t0)/iters;
+  return {count:totalCount, comparisons:totalCmps, failureSteps:failSteps, timeMs};
+}
+
+/* ─── Run benchmark ───────────────────── */
+async function runPerf() {
+  const rawPatterns = document.getElementById('perfPatterns').value.trim();
+  if(!rawPatterns) { alert('Please enter at least one pattern.'); return; }
+
+  const patterns = [...new Set(rawPatterns.split('\n').map(p=>p.trim()).filter(Boolean))];
+  if(!patterns.length) return;
+
+  const iters = Math.max(1, Math.min(500, parseInt(document.getElementById('perfIter').value)||50));
+  const corpus = [perfTexts[1]||'', perfTexts[2]||''].filter(Boolean).join('\n');
+  const textLen = corpus.length;
+
+  if(!textLen) { alert('No text corpus loaded.'); return; }
+
+  document.getElementById('btnRunPerf').disabled=true;
+  document.getElementById('perfEmpty').style.display='none';
+  document.getElementById('perfResults').style.display='none';
+  document.getElementById('perfProg').style.display='block';
+
+  const results = [];
+  for(let pi=0;pi<patterns.length;pi++) {
+    const pat = patterns[pi];
+    const pct = Math.round((pi/patterns.length)*90);
+    document.getElementById('perfProgFill').style.width=pct+'%';
+    document.getElementById('perfProgPct').textContent=pct+'%';
+    document.getElementById('perfProgLbl').textContent=`Benchmarking "${pat.length>30?pat.slice(0,30)+'…':pat}" (${pi+1}/${patterns.length})…`;
+    await new Promise(r=>setTimeout(r,10));
+
+    const rk  = rkSearchBenchmark(corpus, pat, iters);
+    const kmp = kmpSearchBenchmark(corpus, pat, iters);
+    results.push({ pattern:pat, len:pat.length, rk, kmp });
+  }
+
+  document.getElementById('perfProgFill').style.width='100%';
+  document.getElementById('perfProgPct').textContent='100%';
+  document.getElementById('perfProgLbl').textContent='Rendering charts…';
+  await new Promise(r=>setTimeout(r,80));
+
+  renderPerfResults(results, textLen, iters);
+  document.getElementById('perfProg').style.display='none';
+  document.getElementById('perfResults').style.display='block';
+  document.getElementById('btnRunPerf').disabled=false;
+}
+
+function renderPerfResults(results, textLen, iters) {
+  /* KPIs */
+  const avgRkTime  = results.reduce((s,r)=>s+r.rk.timeMs,0)/results.length;
+  const avgKmpTime = results.reduce((s,r)=>s+r.kmp.timeMs,0)/results.length;
+  const totalRkCmps  = results.reduce((s,r)=>s+r.rk.comparisons,0);
+  const totalKmpCmps = results.reduce((s,r)=>s+r.kmp.comparisons,0);
+  const rkWins   = results.filter(r=>r.rk.timeMs  < r.kmp.timeMs).length;
+  const kmpWins  = results.filter(r=>r.kmp.timeMs < r.rk.timeMs).length;
+  const faster   = avgRkTime <= avgKmpTime ? 'Rabin-Karp' : 'KMP';
+  const speedup  = Math.max(avgRkTime,avgKmpTime)/Math.max(0.001,Math.min(avgRkTime,avgKmpTime));
+
+  document.getElementById('rk-avg-time').textContent   = avgRkTime.toFixed(3)+' ms';
+  document.getElementById('kmp-avg-time').textContent  = avgKmpTime.toFixed(3)+' ms';
+  document.getElementById('rk-total-cmps').textContent  = totalRkCmps.toLocaleString();
+  document.getElementById('kmp-total-cmps').textContent = totalKmpCmps.toLocaleString();
+
+  document.getElementById('perfKpiGrid').innerHTML = `
+    <div class="perf-kpi rk-kpi">
+      <div class="pk-lbl">RK avg time</div>
+      <div class="pk-val">${avgRkTime.toFixed(3)}<span style="font-size:14px;font-weight:500"> ms</span></div>
+      <div class="pk-sub">per pattern per iteration</div>
+    </div>
+    <div class="perf-kpi kmp-kpi">
+      <div class="pk-lbl">KMP avg time</div>
+      <div class="pk-val">${avgKmpTime.toFixed(3)}<span style="font-size:14px;font-weight:500"> ms</span></div>
+      <div class="pk-sub">per pattern per iteration</div>
+    </div>
+    <div class="perf-kpi win-kpi">
+      <div class="pk-lbl">Faster algorithm</div>
+      <div class="pk-val" style="font-size:18px;">${faster}</div>
+      <div class="pk-sub">${speedup.toFixed(2)}× speedup on avg</div>
+    </div>
+    <div class="perf-kpi" style="background:var(--ink2);border:1px solid var(--line);border-radius:var(--r);padding:1rem 1.25rem;position:relative;overflow:hidden;">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:var(--violet);"></div>
+      <div class="pk-lbl">Patterns tested</div>
+      <div class="pk-val" style="color:var(--violet);">${results.length}</div>
+      <div class="pk-sub">×${iters} iters · ${textLen.toLocaleString()} chars</div>
+    </div>`;
+
+  const labels = results.map(r=>r.pattern.length>14?r.pattern.slice(0,13)+'…':r.pattern);
+  const rkTimes  = results.map(r=>parseFloat(r.rk.timeMs.toFixed(4)));
+  const kmpTimes = results.map(r=>parseFloat(r.kmp.timeMs.toFixed(4)));
+  const rkCmps   = results.map(r=>r.rk.comparisons);
+  const kmpCmps  = results.map(r=>r.kmp.comparisons);
+  const rkM      = results.map(r=>r.rk.count);
+  const kmpM     = results.map(r=>r.kmp.count);
+  const ratios   = results.map(r=>parseFloat((r.rk.timeMs/Math.max(0.0001,r.kmp.timeMs)).toFixed(3)));
+  const rkThru   = results.map(r=>parseFloat((textLen/Math.max(0.0001,r.rk.timeMs)).toFixed(1)));
+  const kmpThru  = results.map(r=>parseFloat((textLen/Math.max(0.0001,r.kmp.timeMs)).toFixed(1)));
+
+  const cOpts = { responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false}, tooltip:{callbacks:{
+      label: ctx=>`${ctx.dataset.label}: ${ctx.raw}`
+    }}},
+    scales:{ x:{ ticks:{color:'#7a7a99',font:{size:11}}, grid:{color:'rgba(255,255,255,0.04)'} },
+             y:{ ticks:{color:'#7a7a99',font:{size:11}}, grid:{color:'rgba(255,255,255,0.06)'} } }
+  };
+
+  if(chartTime)       { chartTime.destroy(); }
+  if(chartCmps)       { chartCmps.destroy(); }
+  if(chartMatches)    { chartMatches.destroy(); }
+  if(chartRatio)      { chartRatio.destroy(); }
+  if(chartThroughput) { chartThroughput.destroy(); }
+
+  chartTime = new Chart(document.getElementById('chartTime'), {
+    type:'bar',
+    data:{ labels, datasets:[
+      { label:'Rabin-Karp', data:rkTimes,  backgroundColor:'rgba(0,212,170,0.7)',  borderColor:'#00d4aa', borderWidth:1, borderRadius:4 },
+      { label:'KMP',        data:kmpTimes, backgroundColor:'rgba(34,211,238,0.7)', borderColor:'#22d3ee', borderWidth:1, borderRadius:4 }
+    ]},
+    options:{...cOpts,scales:{...cOpts.scales,y:{...cOpts.scales.y,title:{display:true,text:'ms',color:'#7a7a99',font:{size:10}}}}}
+  });
+
+  chartCmps = new Chart(document.getElementById('chartCmps'), {
+    type:'bar',
+    data:{ labels, datasets:[
+      { label:'Rabin-Karp', data:rkCmps,  backgroundColor:'rgba(0,212,170,0.65)',  borderColor:'#00d4aa', borderWidth:1, borderRadius:4 },
+      { label:'KMP',        data:kmpCmps, backgroundColor:'rgba(34,211,238,0.65)', borderColor:'#22d3ee', borderWidth:1, borderRadius:4 }
+    ]},
+    options:{...cOpts,scales:{...cOpts.scales,y:{...cOpts.scales.y,title:{display:true,text:'comparisons',color:'#7a7a99',font:{size:10}}}}}
+  });
+
+  chartMatches = new Chart(document.getElementById('chartMatches'), {
+    type:'bar',
+    data:{ labels, datasets:[
+      { label:'Rabin-Karp', data:rkM,  backgroundColor:'rgba(0,212,170,0.6)',  borderColor:'#00d4aa', borderWidth:1, borderRadius:4 },
+      { label:'KMP',        data:kmpM, backgroundColor:'rgba(34,211,238,0.6)', borderColor:'#22d3ee', borderWidth:1, borderRadius:4 }
+    ]},
+    options:{...cOpts,scales:{...cOpts.scales,y:{...cOpts.scales.y,title:{display:true,text:'occurrences',color:'#7a7a99',font:{size:10}}}}}
+  });
+
+  const oneLineArr = new Array(results.length).fill(1.0);
+  chartRatio = new Chart(document.getElementById('chartRatio'), {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'RK/KMP ratio', data:ratios,    borderColor:'#00d4aa', backgroundColor:'rgba(0,212,170,0.08)', borderWidth:2, pointBackgroundColor:'#00d4aa', pointRadius:4, tension:0.3 },
+      { label:'Equal (1.0)',  data:oneLineArr, borderColor:'rgba(255,255,255,0.2)', borderWidth:1, borderDash:[4,4], pointRadius:0, tension:0 }
+    ]},
+    options:{...cOpts,plugins:{...cOpts.plugins,tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.raw}`}}},
+      scales:{...cOpts.scales,y:{...cOpts.scales.y,title:{display:true,text:'RK÷KMP',color:'#7a7a99',font:{size:10}},
+        min:0}}}
+  });
+
+  const thrHeight = Math.max(300, results.length*50+80);
+  document.getElementById('chartThroughput').parentElement.style.height = thrHeight+'px';
+  chartThroughput = new Chart(document.getElementById('chartThroughput'), {
+    type:'bar',
+    data:{ labels, datasets:[
+      { label:'Rabin-Karp', data:rkThru,  backgroundColor:'rgba(0,212,170,0.7)',  borderColor:'#00d4aa', borderWidth:1, borderRadius:4 },
+      { label:'KMP',        data:kmpThru, backgroundColor:'rgba(34,211,238,0.7)', borderColor:'#22d3ee', borderWidth:1, borderRadius:4 }
+    ]},
+    options:{...cOpts,indexAxis:'y',scales:{
+      x:{ticks:{color:'#7a7a99',font:{size:11}},grid:{color:'rgba(255,255,255,0.06)'},title:{display:true,text:'chars/ms',color:'#7a7a99',font:{size:10}}},
+      y:{ticks:{color:'#7a7a99',font:{size:11}},grid:{color:'rgba(255,255,255,0.04)'}}
+    }}
+  });
+
+  /* Table */
+  const tbody = document.getElementById('perfTableBody');
+  tbody.innerHTML = results.map(r=>{
+    const rkFast = r.rk.timeMs < r.kmp.timeMs;
+    const tie    = Math.abs(r.rk.timeMs - r.kmp.timeMs) < 0.001;
+    const winHtml = tie
+      ? `<span class="win-badge tie">Tie</span>`
+      : (rkFast ? `<span class="win-badge rk">RK</span>` : `<span class="win-badge kmp">KMP</span>`);
+    return `<tr>
+      <td class="pattern-cell">${esc(r.pattern)}</td>
+      <td style="color:var(--grey)">${r.len}</td>
+      <td class="rk-val">${r.rk.timeMs.toFixed(4)}</td>
+      <td class="kmp-val">${r.kmp.timeMs.toFixed(4)}</td>
+      <td class="rk-val">${r.rk.comparisons.toLocaleString()}</td>
+      <td class="kmp-val">${r.kmp.comparisons.toLocaleString()}</td>
+      <td class="${rkFast?'win-rk':''}">${r.rk.count.toLocaleString()}</td>
+      <td class="${!rkFast&&!tie?'win-kmp':''}">${r.kmp.count.toLocaleString()}</td>
+      <td>${winHtml}</td>
+    </tr>`;
+  }).join('');
+}
+
+function clearPerf() {
+  document.getElementById('perfResults').style.display='none';
+  document.getElementById('perfEmpty').style.display='block';
+  document.getElementById('perfPatterns').value='';
+  document.getElementById('perfStatus').textContent='';
+}
+
+/* ─── KMP Similarity panel ────────────── */
+function renderKmpSimilarity() {
+  const ta = kmpTexts[1]||'', tb = kmpTexts[2]||'';
+  const section = document.getElementById('kmpSimSection');
+  if(!ta||!tb){ section.style.display='none'; return; }
+  section.style.display='block';
+  const jac=jaccard(ta,tb), pct=jac.toFixed(1), circ=263.9;
+  const arc=document.getElementById('kmp-arc');
+  const color=jac>70?'#ff6b6b':jac>35?'#ffb347':'#22d3ee';
+  arc.style.strokeDashoffset=circ-(jac/100)*circ; arc.style.stroke=color;
+  const numEl=document.getElementById('kmp-scoreNum');
+  numEl.textContent=pct+'%'; numEl.style.color=color;
+  let title,desc,vcls,vtxt;
+  if(jac>70){title='High similarity detected';desc=`${pct}% Jaccard overlap.`;vcls='high';vtxt='⚠ Likely duplicate / plagiarism';}
+  else if(jac>35){title='Moderate similarity';desc=`${pct}% vocabulary overlap.`;vcls='med';vtxt='◈ Possibly related content';}
+  else{title='Low similarity';desc=`Only ${pct}% vocabulary overlap.`;vcls='low';vtxt='✓ Documents appear distinct';}
+  document.getElementById('kmp-scoreTitle').textContent=title;
+  document.getElementById('kmp-scoreDesc').textContent=desc;
+  const vEl=document.getElementById('kmp-verdict'); vEl.textContent=vtxt; vEl.className='verdict '+vcls;
+  document.getElementById('kmp-wordsA').textContent=countWords(ta).toLocaleString();
+  document.getElementById('kmp-wordsB').textContent=countWords(tb).toLocaleString();
+  document.getElementById('kmp-jaccard').textContent=pct+'%';
+  document.getElementById('kmp-jaccard').style.color=color;
+  const level=getRiskLevel(jac), banner=document.getElementById('kmpRiskBanner');
+  banner.className='risk-banner '+level;
+  document.getElementById('kmpRiskPct').textContent=pct+'%';
+  if(level==='high'){document.getElementById('kmpRiskIcon').textContent='🚨';document.getElementById('kmpRiskTitle').textContent='High Plagiarism Risk';document.getElementById('kmpRiskDesc').textContent='Similarity exceeds 60%.';}
+  else if(level==='med'){document.getElementById('kmpRiskIcon').textContent='⚠️';document.getElementById('kmpRiskTitle').textContent='Moderate Similarity Risk';document.getElementById('kmpRiskDesc').textContent='Similarity is between 30–60%.';}
+  else{document.getElementById('kmpRiskIcon').textContent='✅';document.getElementById('kmpRiskTitle').textContent='Low Similarity Risk';document.getElementById('kmpRiskDesc').textContent='Similarity is below 30%.';}
+}
+
+/* ─── Tab sync ────────────────────────── */
+function syncSearchFromSim() {
+  const aL=simTexts[1].length>0, bL=simTexts[2].length>0;
+  if(aL||bL){
+    useSimFiles=true; searchTexts=simTexts; searchNames=simNames;
+    document.getElementById('search-loaded-strip').style.display='block';
+    document.getElementById('search-upload-zone').style.display='none';
+    document.getElementById('strip-nameA').textContent=aL?simNames[1]:'not loaded';
+    document.getElementById('strip-nameA').parentElement.querySelector('.fs-dot').className='fs-dot '+(aL?'a':'none');
+    document.getElementById('strip-nameB').textContent=bL?simNames[2]:'not loaded';
+    document.getElementById('strip-nameB').parentElement.querySelector('.fs-dot').className='fs-dot '+(bL?'b':'none');
+    document.getElementById('searchEmpty').style.display='none';
+  } else {
+    useSimFiles=false; searchTexts=sTexts; searchNames=sNames;
+    document.getElementById('search-loaded-strip').style.display='none';
+    document.getElementById('search-upload-zone').style.display='block';
+    if(!sTexts[1]&&!sTexts[2]) document.getElementById('searchEmpty').style.display='block';
+  }
+  updateSearchBtn();
+}
+
+function syncKmpFromSim() {
+  const aL=simTexts[1].length>0, bL=simTexts[2].length>0;
+  if(aL||bL){
+    useSimForKmp=true; kmpTexts=simTexts; kmpNames=simNames;
+    document.getElementById('kmp-loaded-strip').style.display='block';
+    document.getElementById('kmp-upload-zone').style.display='none';
+    document.getElementById('kstrip-nameA').textContent=aL?simNames[1]:'not loaded';
+    document.getElementById('kstrip-dotA').className='fs-dot '+(aL?'a':'none');
+    document.getElementById('kstrip-nameB').textContent=bL?simNames[2]:'not loaded';
+    document.getElementById('kstrip-dotB').className='fs-dot '+(bL?'b':'none');
+    document.getElementById('kmpEmpty').style.display='none';
+  } else {
+    useSimForKmp=false; kmpTexts=kTexts; kmpNames=kNames;
+    document.getElementById('kmp-loaded-strip').style.display='none';
+    document.getElementById('kmp-upload-zone').style.display='block';
+    if(!kTexts[1]&&!kTexts[2]) document.getElementById('kmpEmpty').style.display='block';
+  }
+  updateKmpBtn(); renderKmpSimilarity();
+}
+
+function showSearchUpload(){ useSimFiles=false; searchTexts=sTexts; searchNames=sNames; document.getElementById('search-loaded-strip').style.display='none'; document.getElementById('search-upload-zone').style.display='block'; updateSearchBtn(); }
+function showKmpUpload(){ useSimForKmp=false; kmpTexts=kTexts; kmpNames=kNames; document.getElementById('kmp-loaded-strip').style.display='none'; document.getElementById('kmp-upload-zone').style.display='block'; updateKmpBtn(); }
+
+/* ─── Drop zones ──────────────────────── */
+function dzOver(e,pfx,n){ e.preventDefault(); document.getElementById(pfx+'-dz'+n).classList.add('over'); }
+function dzLeave(pfx,n){ document.getElementById(pfx+'-dz'+n).classList.remove('over'); }
+function dzDrop(e,pfx,n){ e.preventDefault(); dzLeave(pfx,n); const f=e.dataTransfer.files[0]; if(f) loadFile(f,pfx,n); }
+function dzPick(e,pfx,n){ const f=e.target.files[0]; if(f) loadFile(f,pfx,n); }
+
+function kdzOver(e,n){ e.preventDefault(); document.getElementById('k-dz'+n).classList.add('over','over-kmp'); }
+function kdzLeave(n){ document.getElementById('k-dz'+n).classList.remove('over','over-kmp'); }
+function kdzDrop(e,n){ e.preventDefault(); kdzLeave(n); const f=e.dataTransfer.files[0]; if(f) loadKmpFile(f,n); }
+function kdzPick(e,n){ const f=e.target.files[0]; if(f) loadKmpFile(f,n); }
+
+async function extractText(file,pfx,n){
+  let text='';
+  if(file.name.toLowerCase().endsWith('.pdf')||file.type==='application/pdf'){
+    const arr=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data:arr}).promise;
+    const pages=pdf.numPages;
+    document.getElementById(pfx+'-fmeta'+n).textContent=pages+' pages · '+(file.size/1024).toFixed(1)+' KB';
+    document.getElementById(pfx+'-fmeta'+n).style.display='block';
+    for(let i=1;i<=pages;i++){const pg=await pdf.getPage(i);const c=await pg.getTextContent();text+=c.items.map(x=>x.str).join(' ')+'\n';}
+    text=text.trim();
+  } else {
+    text=(await file.text()).trim();
+    document.getElementById(pfx+'-fmeta'+n).textContent=text.split('\n').length+' lines · '+(file.size/1024).toFixed(1)+' KB';
+    document.getElementById(pfx+'-fmeta'+n).style.display='block';
+  }
+  return text;
+}
+
+async function loadFile(file,pfx,n){
+  const isB=(n===2);
+  const dz=document.getElementById(pfx+'-dz'+n);
+  dz.classList.add('loaded');
+  if(isB&&pfx==='s') dz.classList.add('b-file');
+  const fn=document.getElementById(pfx+'-fname'+n);
+  fn.textContent=file.name; fn.style.display='block';
+  document.getElementById(pfx+'-lbl'+n).textContent=file.name.length>22?file.name.slice(0,22)+'…':file.name;
+  const text=await extractText(file,pfx,n);
+  document.getElementById(pfx+'-hint'+n).textContent='Loaded ✓';
+  if(pfx==='sim'){
+    simFiles[n]=file; simTexts[n]=text; simNames[n]=file.name;
+    if(simFiles[1]&&simFiles[2]) document.getElementById('btnRun').disabled=false;
+  } else {
+    sFiles[n]=file; sTexts[n]=text; sNames[n]=file.name;
+    document.getElementById('searchEmpty').style.display='none';
+  }
+  updateSearchBtn(); if(hasSearched) doSearch();
+}
+
+async function loadKmpFile(file,n){
+  const isB=(n===2);
+  const dz=document.getElementById('k-dz'+n);
+  dz.classList.add('loaded-kmp');
+  if(isB) dz.classList.add('kmpb-file'); else dz.classList.add('kmp-file');
+  const fn=document.getElementById('k-fname'+n);
+  fn.textContent=file.name; fn.style.display='block';
+  document.getElementById('k-lbl'+n).textContent=file.name.length>22?file.name.slice(0,22)+'…':file.name;
+  const text=await extractText(file,'k',n);
+  document.getElementById('k-hint'+n).textContent='Loaded ✓';
+  kFiles[n]=file; kTexts[n]=text; kmpNames[n]=file.name;  // Fix: use kmpNames not kNames
+  document.getElementById('kmpEmpty').style.display='none';
+  updateKmpBtn(); renderKmpSimilarity();
+  if(hasKmpSearched) doKmpSearch();
+}
+
+/* ─── Word counting & similarity ─────── */
+function countWords(text){ return text.split(/\s+/).filter(w=>w.length>0).length; }
+function countSimilarWords(a,b){
+  const wa=new Set(a.toLowerCase().split(/\s+/).filter(Boolean));
+  const wb=new Set(b.toLowerCase().split(/\s+/).filter(Boolean));
+  let count=0; for(const w of wa) if(wb.has(w)) count++;
+  return count;
+}
+
+function findMatches(a,b,minL){
+  totalHashes=0;
+  const seen=new Map(), na=a.length, step=Math.max(1,Math.floor(na/4000));
+  for(let i=0;i<=na-minL;i+=step){
+    const sub=a.slice(i,i+minL);
+    if(seen.has(sub)) continue;
+    const posInB=b.indexOf(sub); totalHashes++;
+    if(posInB===-1) continue;
+    let len=minL;
+    while(i+len<na&&posInB+len<b.length&&a[i+len]===b[posInB+len]) len++;
+    const grown=a.slice(i,i+len);
+    if(!seen.has(grown)) seen.set(grown,{str:grown,posA:i,posB:posInB,len,hash:rkHashFn(grown,0,grown.length)});
+  }
+  return [...seen.values()].sort((x,y)=>y.len-x.len).slice(0,300);
+}
+
+function rkHashFn(s,from,len){ let h=0; for(let i=from;i<from+len;i++) h=(h*BASE+s.charCodeAt(i))%MOD; return h; }
+
+function jaccard(a,b){
+  const ta=new Set(a.toLowerCase().split(/\s+/).filter(Boolean));
+  const tb=new Set(b.toLowerCase().split(/\s+/).filter(Boolean));
+  let inter=0; for(const w of ta) if(tb.has(w)) inter++;
+  const union=new Set([...ta,...tb]).size;
+  return union?(inter/union*100):0;
+}
+
+function setProgress(pct,lbl){
+  document.getElementById('progFill').style.width=pct+'%';
+  document.getElementById('progPct').textContent=pct+'%';
+  document.getElementById('progLbl').textContent=lbl;
+}
+function tick(){ return new Promise(r=>setTimeout(r,20)); }
+function getRiskLevel(jac){ return jac>=60?'high':jac>=30?'med':'low'; }
+
+function renderRiskBanner(jac){
+  const pct=jac.toFixed(1), level=getRiskLevel(jac);
+  const banner=document.getElementById('riskBanner');
+  const icon=document.getElementById('riskIcon');
+  const title=document.getElementById('riskTitle');
+  const desc=document.getElementById('riskDesc');
+  const badge=document.getElementById('riskPct');
+  banner.className='risk-banner '+level; badge.textContent=pct+'%';
+  if(level==='high'){icon.textContent='🚨';title.textContent='High Plagiarism Risk';desc.textContent='Similarity exceeds 60%. Manual review is strongly recommended.';}
+  else if(level==='med'){icon.textContent='⚠️';title.textContent='Moderate Similarity Risk';desc.textContent='Similarity is between 30–60%. Could indicate common sources or partial duplication.';}
+  else{icon.textContent='✅';title.textContent='Low Similarity Risk';desc.textContent='Similarity is below 30%. The documents appear largely distinct.';}
+}
+
+async function runSim(){
+  const ta=simTexts[1], tb=simTexts[2]; if(!ta||!tb) return;
+  document.getElementById('sim-results').style.display='none';
+  document.getElementById('prog').style.display='block';
+  document.getElementById('btnRun').disabled=true;
+  setProgress(5,'Extracting text — computing Jaccard…'); await tick();
+  const jac=jaccard(ta,tb);
+  setProgress(20,'Running Rabin-Karp rolling hash scan…'); await tick();
+  allMatches=findMatches(ta,tb,4);
+  setProgress(65,'Counting words and building report…'); await tick();
+  const wordsA=countWords(ta), wordsB=countWords(tb), simWords=countSimilarWords(ta,tb);
+  const pct=jac.toFixed(1);
+  document.getElementById('scoreNum').textContent=pct+'%';
+  let title,desc,vcls,vtxt;
+  if(jac>70){title='High similarity detected';desc=`Rabin-Karp found ${allMatches.length} common substrings and ${pct}% Jaccard overlap.`;vcls='high';vtxt='⚠ Likely duplicate / plagiarism';}
+  else if(jac>35){title='Moderate similarity';desc=`${pct}% vocabulary overlap with ${allMatches.length} shared substrings.`;vcls='med';vtxt='◈ Possibly related content';}
+  else{title='Low similarity';desc=`Only ${pct}% vocabulary overlap. Rabin-Karp found ${allMatches.length} common substrings.`;vcls='low';vtxt='✓ Documents appear distinct';}
+  const circ=263.9, arc=document.getElementById('arc');
+  arc.style.strokeDashoffset=circ-(jac/100)*circ;
+  arc.style.stroke=jac>70?'#ff6b6b':jac>35?'#ffb347':'#00d4aa';
+  document.getElementById('scoreNum').style.color=jac>70?'#ff6b6b':jac>35?'#ffb347':'#00d4aa';
+  document.getElementById('scoreTitle').textContent=title;
+  document.getElementById('scoreDesc').textContent=desc;
+  const vEl=document.getElementById('verdict'); vEl.textContent=vtxt; vEl.className='verdict '+vcls;
+  document.getElementById('st-matches').textContent=allMatches.filter(m=>m.len>=4).length;
+  document.getElementById('st-jaccard').textContent=pct+'%';
+  document.getElementById('st-hashes').textContent=totalHashes.toLocaleString();
+  document.getElementById('st-wordsA').textContent=wordsA.toLocaleString();
+  document.getElementById('st-wordsB').textContent=wordsB.toLocaleString();
+  document.getElementById('st-simwords').textContent=simWords.toLocaleString();
+  renderRiskBanner(jac);
+  document.getElementById('pnameA').textContent=simFiles[1]?.name||'File A';
+  document.getElementById('pnameB').textContent=simFiles[2]?.name||'File B';
+  document.getElementById('plenA').textContent=ta.length.toLocaleString()+' chars';
+  document.getElementById('plenB').textContent=tb.length.toLocaleString()+' chars';
+  document.getElementById('pbodyA').innerHTML=highlightText(ta.slice(0,4000),allMatches,'A');
+  document.getElementById('pbodyB').innerHTML=highlightText(tb.slice(0,4000),allMatches,'B');
+  setProgress(100,'Done'); await new Promise(r=>setTimeout(r,350));
+  document.getElementById('prog').style.display='none';
+  document.getElementById('sim-results').style.display='block';
+  document.getElementById('btnRun').disabled=false;
+}
+
+function highlightText(text,matches,side){
+  const pts=[];
+  for(const m of matches){ const p=side==='A'?m.posA:m.posB; if(p<text.length) pts.push({s:p,e:p+m.len}); }
+  pts.sort((a,b)=>a.s-b.s);
+  let out='', prev=0;
+  for(const {s,e} of pts){
+    if(s<prev) continue;
+    out+=esc(text.slice(prev,s));
+    out+='<mark class="rk">'+esc(text.slice(s,Math.min(e,text.length)))+'</mark>';
+    prev=Math.min(e,text.length);
+  }
+  out+=esc(text.slice(prev)); return out;
+}
+
+function resetSim(){
+  [1,2].forEach(n=>{
+    simFiles[n]=null; simTexts[n]=''; simNames[n]='File '+['A','B'][n-1];
+    document.getElementById('sim-dz'+n).classList.remove('loaded','over');
+    document.getElementById('sim-fname'+n).style.display='none';
+    document.getElementById('sim-fmeta'+n).style.display='none';
+    document.getElementById('sim-lbl'+n).textContent='Drop file '+['A','B'][n-1]+' here';
+    document.getElementById('sim-hint'+n).textContent='PDF or TXT · click to browse';
+  });
+  document.getElementById('sim-results').style.display='none';
+  document.getElementById('btnRun').disabled=true;
+  allMatches=[]; totalHashes=0;
+}
+
+function exportTxt(){
+  const jac=document.getElementById('st-jaccard').textContent;
+  const m=document.getElementById('st-matches').textContent;
+  const h=document.getElementById('st-hashes').textContent;
+  const ver=document.getElementById('verdict').textContent;
+  const wordsA=document.getElementById('st-wordsA').textContent;
+  const wordsB=document.getElementById('st-wordsB').textContent;
+  const simW=document.getElementById('st-simwords').textContent;
+  const risk=document.getElementById('riskTitle').textContent;
+  const rpt=`RKSUITE — RABIN-KARP SIMILARITY REPORT\nGenerated : ${new Date().toLocaleString()}\nAlgorithm : Rabin-Karp  BASE=${BASE}  MOD=${MOD}\n${'='.repeat(64)}\nFile A    : ${simFiles[1]?.name||'—'}\nFile B    : ${simFiles[2]?.name||'—'}\nVERDICT   : ${ver}\nRISK      : ${risk}\nMETRICS\n  Jaccard similarity   : ${jac}\n  Matched substrings   : ${m}\n  Hash comparisons     : ${h}\n  Words in File A      : ${wordsA}\n  Words in File B      : ${wordsB}\n  Total similar words  : ${simW}\n${'='.repeat(64)}\n`;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([rpt],{type:'text/plain'}));
+  a.download='rksuite-report.txt'; a.click();
+}
+
+/* ─── RK Search ───────────────────────── */
+function buildPattern(query){
+  const cs=document.getElementById('optCase').checked;
+  const rx=document.getElementById('optRegex').checked;
+  const ww=document.getElementById('optWholeWord').checked;
+  try{
+    if(rx) return new RegExp(query,cs?'g':'gi');
+    let e2=query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    if(ww) e2='\\b'+e2+'\\b';
+    return new RegExp(e2,cs?'g':'gi');
+  } catch(e){ return null; }
+}
+
+function findOccurrences(text,pattern){
+  const results=[],lines=text.split('\n'); let charPos=0;
+  for(let li=0;li<lines.length;li++){
+    const line=lines[li]; pattern.lastIndex=0; let m;
+    while((m=pattern.exec(line))!==null){
+      const absPos=charPos+m.index;
+      const pre=line.slice(Math.max(0,m.index-CTX_PAD),m.index);
+      const hit=m[0];
+      const post=line.slice(m.index+hit.length,m.index+hit.length+CTX_PAD);
+      results.push({pos:absPos,line:li+1,col:m.index+1,pre,hit,post});
+    }
+    charPos+=line.length+1;
+  }
+  return results;
+}
+
+function updateSearchBtn(){
+  const q=document.getElementById('searchInput').value.trim();
+  const t1=searchTexts[1]||'', t2=searchTexts[2]||'';
+  document.getElementById('btnSearch').disabled=!((t1||t2)&&q.length>0);
+}
+function redoIfSearched(){ if(hasSearched) doSearch(); }
+
+function doSearch(){
+  const query=document.getElementById('searchInput').value.trim();
+  if(!query||(!searchTexts[1]&&!searchTexts[2])) return;
+  const pattern=buildPattern(query);
+  if(!pattern){ alert('Invalid regular expression.'); return; }
+  hasSearched=true;
+  const occA=searchTexts[1]?findOccurrences(searchTexts[1],pattern):[];
+  const occB=searchTexts[2]?findOccurrences(searchTexts[2],pattern):[];
+  const inA=occA.length>0, inB=occB.length>0;
+  let tagHtml='';
+  if(inA&&inB) tagHtml=`<span class="tag-pill tag-both">Found in both files</span>`;
+  else if(inA&&!inB) tagHtml=`<span class="tag-pill tag-a">Found only in File A</span>`;
+  else if(!inA&&inB) tagHtml=`<span class="tag-pill tag-b">Found only in File B</span>`;
+  else tagHtml=`<span class="tag-pill tag-none">Not found in any file</span>`;
+  document.getElementById('summaryBar').innerHTML=`
+    <div class="summary-query">Results for <strong>"${esc(query)}"</strong></div>
+    ${tagHtml}<div class="summary-spacer"></div>
+    <div class="summary-counts">
+      ${searchTexts[1]?`<div class="cnt a"><strong>${occA.length}</strong> in A</div>`:''}
+      ${searchTexts[2]?`<div class="cnt b"><strong>${occB.length}</strong> in B</div>`:''}
+    </div>`;
+  let cardsHtml='';
+  if(searchTexts[1]) cardsHtml+=renderCard(1,occA,query,inA,'a','a');
+  if(searchTexts[2]) cardsHtml+=renderCard(2,occB,query,inB,'b','b');
+  document.getElementById('cardsRow').innerHTML=cardsHtml;
+  document.getElementById('s-results').style.display='block';
+  document.getElementById('searchEmpty').style.display='none';
+  addHistory(query,inA,inB,'rk');
+}
+
+/* ─── KMP Algorithm ───────────────────── */
+function buildFailure(pattern){
+  const m=pattern.length, lps=new Array(m).fill(0);
+  let len=0, i=1; kmpStepCount=0;
+  while(i<m){
+    kmpStepCount++;
+    if(pattern[i]===pattern[len]){ len++; lps[i]=len; i++; }
+    else{ if(len!==0) len=lps[len-1]; else{ lps[i]=0; i++; } }
+  }
+  return lps;
+}
+
+function kmpSearch(text,pattern){
+  if(!pattern.length) return [];
+  const results=[],lps=buildFailure(pattern);
+  const n=text.length,m=pattern.length;
+  let i=0,j=0; kmpCmpCount=0;
+  while(i<n){
+    kmpCmpCount++;
+    if(text[i]===pattern[j]){ i++; j++; }
+    if(j===m){ results.push(i-j); j=lps[j-1]; }
+    else if(i<n&&text[i]!==pattern[j]){ if(j!==0) j=lps[j-1]; else i++; }
+  }
+  return results;
+}
+
+function kmpFindOccurrences(text,rawQuery,caseSensitive,wholeWord){
+  const q=caseSensitive?rawQuery:rawQuery.toLowerCase();
+  const src=caseSensitive?text:text.toLowerCase();
+  const positions=kmpSearch(src,q);
+  const lines=text.split('\n');
+  const lineStarts=[]; let cs2=0;
+  for(const l of lines){ lineStarts.push(cs2); cs2+=l.length+1; }
+  const results=[];
+  for(const pos of positions){
+    if(wholeWord){
+      const before=pos>0?text[pos-1]:' ';
+      const after=pos+q.length<text.length?text[pos+q.length]:' ';
+      if(/\w/.test(before)||/\w/.test(after)) continue;
+    }
+    let lineNum=0;
+    for(let li=0;li<lineStarts.length;li++){ if(lineStarts[li]<=pos) lineNum=li; else break; }
+    const lineStart=lineStarts[lineNum], colInLine=pos-lineStart, line=lines[lineNum]||'';
+    const pre=line.slice(Math.max(0,colInLine-CTX_PAD),colInLine);
+    const hit=text.slice(pos,pos+rawQuery.length);
+    const post=line.slice(colInLine+rawQuery.length,colInLine+rawQuery.length+CTX_PAD);
+    results.push({pos,line:lineNum+1,col:colInLine+1,pre,hit,post});
+  }
+  return results;
+}
+
+function updateKmpBtn(){
+  const q=document.getElementById('kmpInput').value.trim();
+  const t1=kmpTexts[1]||'', t2=kmpTexts[2]||'';
+  document.getElementById('btnKmpSearch').disabled=!((t1||t2)&&q.length>0);
+}
+function redoIfKmpSearched(){ if(hasKmpSearched) doKmpSearch(); }
+
+function doKmpSearch(){
+  const query=document.getElementById('kmpInput').value.trim();
+  if(!query||(!kmpTexts[1]&&!kmpTexts[2])) return;
+  const cs=document.getElementById('kmpOptCase').checked;
+  const ww=document.getElementById('kmpOptWholeWord').checked;
+  hasKmpSearched=true;
+  kmpStepCount=0; kmpCmpCount=0;
+  const occA=kmpTexts[1]?kmpFindOccurrences(kmpTexts[1],query,cs,ww):[];
+  const stepA=kmpStepCount, cmpA=kmpCmpCount;
+  kmpStepCount=0; kmpCmpCount=0;
+  const occB=kmpTexts[2]?kmpFindOccurrences(kmpTexts[2],query,cs,ww):[];
+  const stepB=kmpStepCount, cmpB=kmpCmpCount;
+  document.getElementById('kst-steps').textContent=(stepA+stepB).toLocaleString();
+  document.getElementById('kst-cmps').textContent=(cmpA+cmpB).toLocaleString();
+  document.getElementById('kst-total').textContent=(occA.length+occB.length).toLocaleString();
+  document.getElementById('kmpStatsRow').style.display='grid';
+  const inA=occA.length>0, inB=occB.length>0;
+  let tagHtml='';
+  if(inA&&inB) tagHtml=`<span class="tag-pill tag-kab">Found in both files</span>`;
+  else if(inA&&!inB) tagHtml=`<span class="tag-pill tag-ka">Found only in File A</span>`;
+  else if(!inA&&inB) tagHtml=`<span class="tag-pill tag-kb">Found only in File B</span>`;
+  else tagHtml=`<span class="tag-pill tag-none">Not found in any file</span>`;
+  document.getElementById('kSummaryBar').innerHTML=`
+    <div class="summary-query kmp-q">KMP results for <strong>"${esc(query)}"</strong></div>
+    ${tagHtml}<div class="summary-spacer"></div>
+    <div class="summary-counts">
+      ${kmpTexts[1]?`<div class="cnt ka"><strong>${occA.length}</strong> in A</div>`:''}
+      ${kmpTexts[2]?`<div class="cnt kb"><strong>${occB.length}</strong> in B</div>`:''}
+    </div>`;
+  let cardsHtml='';
+  if(kmpTexts[1]) cardsHtml+=renderCard(1,occA,query,inA,'ka','ka','k');
+  if(kmpTexts[2]) cardsHtml+=renderCard(2,occB,query,inB,'kb','kb','k');
+  document.getElementById('kCardsRow').innerHTML=cardsHtml;
+  document.getElementById('k-results').style.display='block';
+  document.getElementById('kmpEmpty').style.display='none';
+  addHistory(query,inA,inB,'kmp');
+}
+
+/* ─── Shared card renderer ────────────── */
+function renderCard(fileNum,occurrences,query,found,labelCls,statusCls,prefix=''){
+  const names=prefix==='k'?kmpNames:searchNames;
+  const fname=esc(names[fileNum]);
+  const statusHtml=found
+    ?`<span class="card-status status-found-${statusCls}">${occurrences.length} occurrence${occurrences.length!==1?'s':''}</span>`
+    :`<span class="card-status status-none">Not found</span>`;
+  let bodyHtml='';
+  if(!found){ bodyHtml=`<div class="no-results-card">"${esc(query)}" not found in this file</div>`; }
+  else{
+    const shown=occurrences.slice(0,MAX_SHOW), extra=occurrences.length-MAX_SHOW;
+    const items=shown.map((o,i)=>`
+      <li class="occ-item">
+        <span class="occ-num">${i+1}</span>
+        <span class="occ-ctx">${esc(o.pre)}<mark class="${labelCls}">${esc(o.hit)}</mark>${esc(o.post)}</span>
+        <span class="occ-pos">L${o.line}:${o.col}</span>
+      </li>`).join('');
+    const morePill=extra>0?`<div class="more-pill" onclick="showAllOcc(${fileNum},'${prefix}')">+ ${extra} more — click to expand</div>`:'';
+    bodyHtml=`<ul class="occ-list">${items}</ul>${morePill}`;
+  }
+  return `
+    <div class="result-card ${found?'found-'+labelCls:'not-found'}">
+      <div class="card-header ${labelCls}">
+        <span class="card-file ${labelCls}" title="${fname}">${fname}</span>
+        ${statusHtml}
+      </div>
+      <div class="card-body" id="${prefix||'s'}-card-body-${fileNum}">${bodyHtml}</div>
+    </div>`;
+}
+
+function showAllOcc(fileNum,prefix){
+  if(prefix==='k'){
+    const query=document.getElementById('kmpInput').value.trim();
+    const cs=document.getElementById('kmpOptCase').checked;
+    const ww=document.getElementById('kmpOptWholeWord').checked;
+    const occ=kmpFindOccurrences(kmpTexts[fileNum],query,cs,ww);
+    const label=fileNum===1?'ka':'kb';
+    const items=occ.map((o,i)=>`<li class="occ-item"><span class="occ-num">${i+1}</span><span class="occ-ctx">${esc(o.pre)}<mark class="${label}">${esc(o.hit)}</mark>${esc(o.post)}</span><span class="occ-pos">L${o.line}:${o.col}</span></li>`).join('');
+    document.getElementById('k-card-body-'+fileNum).innerHTML=`<ul class="occ-list">${items}</ul>`;
+  } else {
+    const query=document.getElementById('searchInput').value.trim();
+    const pattern=buildPattern(query); if(!pattern) return;
+    const occ=findOccurrences(searchTexts[fileNum],pattern);
+    const label=fileNum===1?'a':'b';
+    const items=occ.map((o,i)=>`<li class="occ-item"><span class="occ-num">${i+1}</span><span class="occ-ctx">${esc(o.pre)}<mark class="${label}">${esc(o.hit)}</mark>${esc(o.post)}</span><span class="occ-pos">L${o.line}:${o.col}</span></li>`).join('');
+    document.getElementById('s-card-body-'+fileNum).innerHTML=`<ul class="occ-list">${items}</ul>`;
+  }
+}
+
+/* ─── History ─────────────────────────── */
+function addHistory(query,inA,inB,engine){
+  const arr=engine==='kmp'?kmpHistory:history;
+  const ei=arr.findIndex(h=>h.q===query);
+  if(ei!==-1) arr.splice(ei,1);
+  let dot='none';
+  if(engine==='kmp'){ if(inA&&inB)dot='kab';else if(inA)dot='ka';else if(inB)dot='kb'; }
+  else              { if(inA&&inB)dot='ab'; else if(inA)dot='a'; else if(inB)dot='b'; }
+  arr.unshift({q:query,dot,engine});
+  if(arr.length>MAX_HISTORY) arr.pop();
+  if(engine==='kmp') renderKmpHistory(); else renderHistory();
+}
+
+function renderHistory(){
+  const section=document.getElementById('historySection'), pills=document.getElementById('historyPills');
+  if(!history.length){ section.style.display='none'; return; }
+  section.style.display='block';
+  pills.innerHTML=history.map(h=>`<span class="h-pill" onclick="reuseHistory('${esc(h.q).replace(/'/g,"\\'")}')"><span class="h-dot ${h.dot}"></span>${esc(h.q)}</span>`).join('');
+}
+
+function renderKmpHistory(){
+  const section=document.getElementById('kmpHistorySection'), pills=document.getElementById('kmpHistoryPills');
+  if(!kmpHistory.length){ section.style.display='none'; return; }
+  section.style.display='block';
+  pills.innerHTML=kmpHistory.map(h=>`<span class="h-pill kmp" onclick="reuseKmpHistory('${esc(h.q).replace(/'/g,"\\'")}')"><span class="h-dot ${h.dot}"></span>${esc(h.q)}</span>`).join('');
+}
+
+function reuseHistory(q){ document.getElementById('searchInput').value=q; updateSearchBtn(); doSearch(); }
+function reuseKmpHistory(q){ document.getElementById('kmpInput').value=q; updateKmpBtn(); doKmpSearch(); }
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ─── Init ────────────────────────────── */
+document.getElementById('searchEmpty').style.display='block';
+document.getElementById('kmpEmpty').style.display='block';
+document.getElementById('perfEmpty').style.display='block';
+document.getElementById('searchInput').addEventListener('input',updateSearchBtn);
+document.getElementById('kmpInput').addEventListener('input',updateKmpBtn);
+</script>
+</body>
+</html>
